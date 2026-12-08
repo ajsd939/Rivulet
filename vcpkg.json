@@ -1,0 +1,18 @@
+{
+  "name": "torrent-client",
+  "version": "0.1.0",
+  "dependencies": [
+    {
+      "name": "libtorrent",
+      "default-features": false
+    },
+    {
+      "name": "qtbase",
+      "default-features": false,
+      "features": [
+        "testlib",
+        "widgets"
+      ]
+    }
+  ]
+}

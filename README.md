@@ -1,0 +1,38 @@
+# Torrent
+
+A minimalist Windows BitTorrent desktop client built with C++20, Qt 6 Widgets, CMake, and libtorrent-rasterbar. The default interface uses a dark graphite-gray palette, with a light-gray alternative.
+
+## Features
+
+- Add magnet links or `.torrent` files, including drag-and-drop and command-line opening.
+- Fetch metadata and manage transfers asynchronously through libtorrent; pause, resume, and remove items without deleting downloaded data.
+- Restore the transfer queue on the next launch.
+- Discover peers through DHT and local peer discovery, with UPnP/NAT-PMP enabled for router port mapping.
+- Customize the theme, compact row density, visible/reorderable transfer columns, download folder, and global speed limits.
+- Filter the transfer list by name.
+
+## Windows build
+
+Install Visual Studio Build Tools with the MSVC C++ workload, CMake, Git, and vcpkg. Open a Visual Studio Developer PowerShell, then run:
+
+```powershell
+$env:VCPKG_ROOT = "C:\vcpkg"
+cmake --preset windows-msvc
+cmake --build --preset windows-release
+ctest --preset windows-release
+```
+
+The vcpkg manifest and pinned registry baseline install Qt Widgets, Qt Test, and libtorrent. The first configure can take a while because vcpkg builds native dependencies. To run the application:
+
+```powershell
+$vcpkgTriplet = ".\out\build\vcpkg_installed\x64-windows"
+$env:PATH = "$vcpkgTriplet\bin;$env:PATH"
+$env:QT_PLUGIN_PATH = "$vcpkgTriplet\Qt6\plugins"
+.\out\build\Release\TorrentClient.exe
+```
+
+Pass a magnet URI or `.torrent` path as an argument to open it directly. The first run downloads to the user's `Downloads` folder; change this in **Preferences**.
+
+## Tests and verification
+
+`TorrentClientTests` validates magnet URI parsing, rejects malformed input, reads valid and invalid metainfo files, and checks both appearance presets. Queue entries are restored on launch and existing data is rechecked; magnet metadata is fetched again because libtorrent resume-data persistence is not implemented. Live peer discovery and actual swarm throughput require external peers and are not deterministic unit-test cases.
