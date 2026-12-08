@@ -303,6 +303,7 @@ MainWindow::MainWindow(QWidget* parent)
     m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_table->horizontalHeader()->setSectionsMovable(true);
     m_table->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_table->setContextMenuPolicy(Qt::CustomContextMenu);
     m_table->setAlternatingRowColors(true);
     m_table->horizontalHeader()->setMinimumSectionSize(64);
 
@@ -372,6 +373,8 @@ MainWindow::MainWindow(QWidget* parent)
         this, &MainWindow::updateSelectedDetails);
     connect(m_table->horizontalHeader(), &QHeaderView::customContextMenuRequested,
         this, &MainWindow::showColumnMenu);
+    connect(m_table, &QTableWidget::customContextMenuRequested,
+        this, &MainWindow::showTransferContextMenu);
     connect(&m_engine, &TransferEngine::transferUpdated,
         this, &MainWindow::updateTransfer);
     connect(&m_engine, &TransferEngine::transferAdded, this,
@@ -457,12 +460,67 @@ void MainWindow::pauseSelected()
         return;
     }
     const quint64 id = m_table->item(row, 0)->data(Qt::UserRole).toULongLong();
-    const QString state = m_table->item(row, 1)->text();
-    if (state == QStringLiteral("Paused")) {
+    const auto transfer = m_transferSnapshots.constFind(id);
+    if (transfer != m_transferSnapshots.cend() && transfer->paused) {
         m_engine.resume(id);
     } else {
         m_engine.pause(id);
     }
+}
+
+void MainWindow::showTransferContextMenu(const QPoint& position)
+{
+    const QModelIndex index = m_table->indexAt(position);
+    if (!index.isValid()) {
+        return;
+    }
+
+    if (m_table->currentRow() != index.row()) {
+        m_table->selectRow(index.row());
+    }
+    const auto* nameItem = m_table->item(index.row(), 0);
+    if (!nameItem) {
+        return;
+    }
+
+    const quint64 id = nameItem->data(Qt::UserRole).toULongLong();
+    const auto transfer = m_transferSnapshots.constFind(id);
+    const bool knownTransfer = transfer != m_transferSnapshots.cend();
+    const bool paused = knownTransfer && transfer->paused;
+    const bool seeding = knownTransfer && !paused
+        && transfer->state == QStringLiteral("Seeding");
+
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->setObjectName(QStringLiteral("transferContextMenu"));
+    if (!seeding) {
+        auto* pauseResumeAction = menu->addAction(
+            paused ? QStringLiteral("Resume") : QStringLiteral("Pause"));
+        pauseResumeAction->setObjectName(QStringLiteral("pauseResumeAction"));
+        pauseResumeAction->setEnabled(knownTransfer);
+        connect(pauseResumeAction, &QAction::triggered, this, [this, id, paused] {
+            if (paused) {
+                m_engine.resume(id);
+            } else {
+                m_engine.pause(id);
+            }
+        });
+    }
+
+    auto* stopSeedingAction = menu->addAction(QStringLiteral("Stop seeding"));
+    stopSeedingAction->setObjectName(QStringLiteral("stopSeedingAction"));
+    stopSeedingAction->setEnabled(seeding);
+    connect(stopSeedingAction, &QAction::triggered, this, [this, id] {
+        m_engine.pause(id);
+    });
+
+    menu->addSeparator();
+    auto* removeAction = menu->addAction(QStringLiteral("Remove torrent"));
+    removeAction->setObjectName(QStringLiteral("removeTorrentAction"));
+    connect(removeAction, &QAction::triggered, this, [this, id] {
+        m_engine.remove(id);
+    });
+    menu->popup(m_table->viewport()->mapToGlobal(position));
 }
 
 void MainWindow::removeSelected()

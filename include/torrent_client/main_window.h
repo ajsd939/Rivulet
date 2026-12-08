@@ -37,6 +37,7 @@ private:
     void addTorrentFile();
     void pauseSelected();
     void removeSelected();
+    void showTransferContextMenu(const QPoint& position);
     void showPreferences();
     void showColumnMenu(const QPoint& position);
     void applyPreferences();

@@ -1,8 +1,10 @@
-#include <QFile>
+#include <QAction>
 #include <QColor>
+#include <QFile>
 #include <QHeaderView>
 #include <QImage>
 #include <QListWidget>
+#include <QMenu>
 #include <QSettings>
 #include <QTabWidget>
 #include <QTableWidget>
@@ -140,6 +142,46 @@ private slots:
         const QImage rendered = table->viewport()->grab().toImage();
         QCOMPARE(rendered.pixelColor(rendered.width() - 8, rowRect.center().y()), selectionFill);
         QVERIFY(rendered.pixelColor(0, rowRect.top() + 2) != selectionFill);
+    }
+
+    void transferContextMenuOffersStopSeeding()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("TorrentClientTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("TorrentClientTests"));
+        QSettings().clear();
+
+        torrent_client::MainWindow window;
+        auto* table = window.findChild<QTableWidget*>(QStringLiteral("transferTable"));
+        QVERIFY(table);
+        table->insertRow(0);
+        auto* nameItem = new QTableWidgetItem(QStringLiteral("sample"));
+        nameItem->setData(Qt::UserRole, QVariant::fromValue<quint64>(42));
+        table->setItem(0, 0, nameItem);
+
+        window.show();
+        table->doItemsLayout();
+        const QPoint contextPosition = table->visualItemRect(nameItem).center();
+        bool menuFound = false;
+        bool stopSeedingFound = false;
+        bool stopSeedingEnabled = true;
+        bool removeFound = false;
+        QVERIFY(QMetaObject::invokeMethod(table, "customContextMenuRequested",
+            Qt::DirectConnection, Q_ARG(QPoint, contextPosition)));
+        auto* menu = window.findChild<QMenu*>(QStringLiteral("transferContextMenu"));
+        if (menu) {
+            menuFound = true;
+            const auto* stopSeeding = menu->findChild<QAction*>(
+                QStringLiteral("stopSeedingAction"));
+            stopSeedingFound = stopSeeding != nullptr;
+            stopSeedingEnabled = stopSeeding && stopSeeding->isEnabled();
+            removeFound = menu->findChild<QAction*>(
+                QStringLiteral("removeTorrentAction")) != nullptr;
+            menu->close();
+        }
+        QVERIFY(menuFound);
+        QVERIFY(stopSeedingFound);
+        QVERIFY(!stopSeedingEnabled);
+        QVERIFY(removeFound);
     }
 };
 
