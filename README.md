@@ -1,10 +1,10 @@
 # Rivulet
 
-[Project website](https://ajsd939.github.io/Torrent_test/)
+[Project website](https://ajsd939.github.io/Rivulet/)
 
 A Windows BitTorrent desktop client named Rivulet, built with C++20, Qt 6 Widgets, CMake, and libtorrent-rasterbar. Its qBittorrent-inspired layout has transfer filters, a detailed queue, and a resizable General information pane. The default interface uses a dark graphite-gray palette, with a light-gray alternative.
 
-Download the latest Windows installer from [GitHub Releases](https://github.com/ajsd939/Torrent_test/releases/latest).
+Download the latest Windows installer from [GitHub Releases](https://github.com/ajsd939/Rivulet/releases/latest).
 
 ## Features
 
