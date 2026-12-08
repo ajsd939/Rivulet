@@ -4,6 +4,8 @@
 
 A Windows BitTorrent desktop client built with C++20, Qt 6 Widgets, CMake, and libtorrent-rasterbar. Its qBittorrent-inspired layout has transfer filters, a detailed queue, and a resizable General information pane. The default interface uses a dark graphite-gray palette, with a light-gray alternative.
 
+Download the latest Windows installer from [GitHub Releases](https://github.com/ajsd939/Torrent_test/releases/latest).
+
 ## Features
 
 - Add magnet links or `.torrent` files, including drag-and-drop and command-line opening.
@@ -33,6 +35,16 @@ The vcpkg manifest and pinned registry baseline install Qt Widgets, Qt Test, and
 ```
 
 Pass a magnet URI or `.torrent` path as an argument to open it directly. The first run downloads to the user's `Downloads` folder; change this in **Preferences**.
+
+## Windows installer
+
+After building the Release configuration, install NSIS and run:
+
+```powershell
+.\installer\build-installer.ps1
+```
+
+The script packages the application, Qt platform plugin, release dependencies, and third-party notices into `out\installer\TorrentSetup.exe`. The x64 installer is per-user and does not require administrator access; it checks for the Windows-provided ICU runtime required by Qt before installing. Uninstalling removes only files installed by Torrent; it does not delete downloaded torrent contents.
 
 ## Tests and verification
 
