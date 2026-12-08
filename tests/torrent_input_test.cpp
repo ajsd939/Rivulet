@@ -1,14 +1,18 @@
 #include <QAction>
+#include <QAbstractButton>
 #include <QColor>
 #include <QFile>
 #include <QHeaderView>
 #include <QImage>
 #include <QListWidget>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QSettings>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QtTest>
 
 #include "torrent_client/main_window.h"
@@ -195,6 +199,49 @@ private slots:
             QStringLiteral("stopDownloadAction"), QStringLiteral("stopSeedingAction")));
         QVERIFY(hasStateSpecificStopAction(QStringLiteral("Seeding"),
             QStringLiteral("stopSeedingAction"), QStringLiteral("stopDownloadAction")));
+    }
+
+    void removeConfirmationOffersKeepDeleteAndCancel()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("TorrentClientTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("TorrentClientTests"));
+        QSettings().clear();
+
+        torrent_client::MainWindow window;
+        bool dialogShown = false;
+        bool keepChoiceFound = false;
+        bool deleteChoiceFound = false;
+        bool cancelIsDefaultAndEscape = false;
+        QTimer::singleShot(0, &window, [&] {
+            auto* dialog = window.findChild<QMessageBox*>(
+                QStringLiteral("removeTorrentConfirmation"));
+            if (dialog) {
+                dialogShown = true;
+                for (auto* button : dialog->buttons()) {
+                    keepChoiceFound |= button->text() == QStringLiteral("Remove torrent only");
+                    deleteChoiceFound |= button->text()
+                        == QStringLiteral("Remove torrent and delete downloaded files");
+                }
+                auto* cancel = dialog->button(QMessageBox::Cancel);
+                cancelIsDefaultAndEscape = cancel
+                    && static_cast<QAbstractButton*>(dialog->defaultButton()) == cancel
+                    && dialog->escapeButton() == cancel;
+                if (cancel) {
+                    cancel->click();
+                } else {
+                    dialog->reject();
+                }
+            } else if (auto* modal = QApplication::activeModalWidget()) {
+                modal->close();
+            }
+        });
+
+        QVERIFY(QMetaObject::invokeMethod(&window, "confirmRemove", Qt::DirectConnection,
+            Q_ARG(quint64, quint64(42))));
+        QVERIFY(dialogShown);
+        QVERIFY(keepChoiceFound);
+        QVERIFY(deleteChoiceFound);
+        QVERIFY(cancelIsDefaultAndEscape);
     }
 };
 

@@ -38,7 +38,7 @@ public:
     void addTorrentFile(const QString& filePath, const QString& savePath);
     void pause(quint64 id);
     void resume(quint64 id);
-    void remove(quint64 id);
+    void remove(quint64 id, bool deleteFiles);
     void setDownloadLimit(qint64 bytesPerSecond);
     void setUploadLimit(qint64 bytesPerSecond);
 

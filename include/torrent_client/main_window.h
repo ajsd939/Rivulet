@@ -34,6 +34,7 @@ protected:
 
 private slots:
     void updateTransfer(const TransferSnapshot& transfer);
+    void confirmRemove(quint64 id);
 
 private:
     void addMagnetDialog();

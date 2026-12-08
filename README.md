@@ -6,7 +6,7 @@ A Windows BitTorrent desktop client built with C++20, Qt 6 Widgets, CMake, and l
 
 - Add magnet links or `.torrent` files, including drag-and-drop and command-line opening.
 - Register `magnet:` links for the current Windows user. Windows may require selecting Torrent as the default for the `magnet` link type once.
-- Fetch metadata and manage transfers asynchronously through libtorrent; pause, resume, and remove items without deleting downloaded data.
+- Fetch metadata and manage transfers asynchronously through libtorrent; pause, resume, and remove items with the choice to keep or delete downloaded files.
 - Restore the transfer queue on the next launch.
 - Discover peers through DHT and local peer discovery, with UPnP/NAT-PMP enabled for router port mapping.
 - Inspect transfer size, progress, state, seeds, peers, downloaded/uploaded totals, speeds, ETA, share ratio, and save path.
@@ -34,4 +34,4 @@ Pass a magnet URI or `.torrent` path as an argument to open it directly. The fir
 
 ## Tests and verification
 
-`TorrentClientTests` validates magnet URI parsing, rejects malformed input, reads valid and invalid metainfo files, and checks the detailed layout, rectangular progress-bar styling, and both appearance presets. Queue entries are restored on launch and existing data is rechecked; magnet metadata is fetched again because libtorrent resume-data persistence is not implemented. Live peer discovery and actual swarm throughput require external peers and are not deterministic unit-test cases.
+`TorrentClientTests` validates magnet URI parsing, rejects malformed input, reads valid and invalid metainfo files, and checks the detailed layout, rectangular progress-bar styling, both appearance presets, state-specific stop actions, and the removal confirmation choices. Queue entries are restored on launch and existing data is rechecked; magnet metadata is fetched again because libtorrent resume-data persistence is not implemented. Live peer discovery and actual swarm throughput require external peers and are not deterministic unit-test cases.

@@ -137,14 +137,16 @@ public slots:
         }
     }
 
-    void remove(quint64 id)
+    void remove(quint64 id, bool deleteFiles)
     {
         const auto it = m_transfers.find(id);
         if (it == m_transfers.end()) {
             return;
         }
         if (it->second.handle.is_valid()) {
-            m_session->remove_torrent(it->second.handle);
+            const lt::remove_flags_t flags = deleteFiles
+                ? lt::session_handle::delete_files : lt::remove_flags_t{};
+            m_session->remove_torrent(it->second.handle, flags);
         }
         m_hashToId.remove(it->second.hash);
         m_transfers.erase(it);
@@ -347,9 +349,10 @@ void TransferEngine::resume(quint64 id)
     QMetaObject::invokeMethod(m_worker, "resume", Qt::QueuedConnection, Q_ARG(quint64, id));
 }
 
-void TransferEngine::remove(quint64 id)
+void TransferEngine::remove(quint64 id, bool deleteFiles)
 {
-    QMetaObject::invokeMethod(m_worker, "remove", Qt::QueuedConnection, Q_ARG(quint64, id));
+    QMetaObject::invokeMethod(m_worker, "remove", Qt::QueuedConnection,
+        Q_ARG(quint64, id), Q_ARG(bool, deleteFiles));
 }
 
 void TransferEngine::setDownloadLimit(qint64 bytesPerSecond)

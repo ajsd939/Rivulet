@@ -22,6 +22,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMimeData>
+#include <QMessageBox>
 #include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
@@ -522,7 +523,7 @@ void MainWindow::showTransferContextMenu(const QPoint& position)
     auto* removeAction = menu->addAction(QStringLiteral("Remove torrent"));
     removeAction->setObjectName(QStringLiteral("removeTorrentAction"));
     connect(removeAction, &QAction::triggered, this, [this, id] {
-        m_engine.remove(id);
+        confirmRemove(id);
     });
     menu->popup(m_table->viewport()->mapToGlobal(position));
 }
@@ -531,7 +532,35 @@ void MainWindow::removeSelected()
 {
     const int row = m_table->currentRow();
     if (row >= 0) {
-        m_engine.remove(m_table->item(row, 0)->data(Qt::UserRole).toULongLong());
+        confirmRemove(m_table->item(row, 0)->data(Qt::UserRole).toULongLong());
+    }
+}
+
+void MainWindow::confirmRemove(quint64 id)
+{
+    const auto transfer = m_transferSnapshots.constFind(id);
+    const QString name = transfer == m_transferSnapshots.cend()
+        ? QStringLiteral("this torrent") : transfer->name;
+    QMessageBox dialog(QMessageBox::Question, QStringLiteral("Remove torrent"),
+        QStringLiteral("Remove \"%1\" from the transfer list?").arg(name),
+        QMessageBox::NoButton, this);
+    dialog.setObjectName(QStringLiteral("removeTorrentConfirmation"));
+    dialog.setInformativeText(
+        QStringLiteral("Choose whether to keep or permanently delete the downloaded files."));
+    auto* removeOnlyButton = dialog.addButton(
+        QStringLiteral("Remove torrent only"), QMessageBox::AcceptRole);
+    auto* deleteFilesButton = dialog.addButton(
+        QStringLiteral("Remove torrent and delete downloaded files"),
+        QMessageBox::DestructiveRole);
+    auto* cancelButton = dialog.addButton(QMessageBox::Cancel);
+    dialog.setDefaultButton(cancelButton);
+    dialog.setEscapeButton(cancelButton);
+    dialog.exec();
+
+    if (dialog.clickedButton() == removeOnlyButton) {
+        m_engine.remove(id, false);
+    } else if (dialog.clickedButton() == deleteFilesButton) {
+        m_engine.remove(id, true);
     }
 }
 
