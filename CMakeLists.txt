@@ -29,6 +29,24 @@ target_link_libraries(TorrentClient
         TorrentClientCore
 )
 
+set(_vcpkg_runtime_dir "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+if(WIN32)
+    set(_qt_windows_platform_plugin
+        "${_vcpkg_runtime_dir}/Qt6/plugins/platforms/qwindows.dll")
+    if(NOT EXISTS "${_qt_windows_platform_plugin}")
+        message(FATAL_ERROR "Qt Windows platform plugin not found: ${_qt_windows_platform_plugin}")
+    endif()
+    add_custom_target(TorrentClientQtPlatformPlugin ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:TorrentClient>/platforms"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${_qt_windows_platform_plugin}"
+            "$<TARGET_FILE_DIR:TorrentClient>/platforms"
+        VERBATIM
+    )
+    add_dependencies(TorrentClient TorrentClientQtPlatformPlugin)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
@@ -40,7 +58,6 @@ if(BUILD_TESTING)
         TorrentClientCore
     )
     add_test(NAME TorrentClientTests COMMAND TorrentClientTests)
-    set(_vcpkg_runtime_dir "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
     set_tests_properties(TorrentClientTests PROPERTIES
         ENVIRONMENT
             "QT_QPA_PLATFORM=minimal;QT_PLUGIN_PATH=${_vcpkg_runtime_dir}/Qt6/plugins"

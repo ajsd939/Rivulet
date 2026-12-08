@@ -23,12 +23,9 @@ cmake --build --preset windows-release
 ctest --preset windows-release
 ```
 
-The vcpkg manifest and pinned registry baseline install Qt Widgets, Qt Test, and libtorrent. The first configure can take a while because vcpkg builds native dependencies. To run the application:
+The vcpkg manifest and pinned registry baseline install Qt Widgets, Qt Test, and libtorrent. The first configure can take a while because vcpkg builds native dependencies. The build copies Qt's Windows platform plugin beside the executable, so run the application directly:
 
 ```powershell
-$vcpkgTriplet = ".\out\build\vcpkg_installed\x64-windows"
-$env:PATH = "$vcpkgTriplet\bin;$env:PATH"
-$env:QT_PLUGIN_PATH = "$vcpkgTriplet\Qt6\plugins"
 .\out\build\Release\TorrentClient.exe
 ```
 
