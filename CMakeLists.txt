@@ -28,6 +28,9 @@ target_link_libraries(TorrentClient
     PRIVATE
         TorrentClientCore
 )
+if(WIN32)
+    target_link_libraries(TorrentClient PRIVATE Advapi32)
+endif()
 
 set(_vcpkg_runtime_dir "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
 if(WIN32)

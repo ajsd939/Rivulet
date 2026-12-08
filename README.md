@@ -5,6 +5,7 @@ A Windows BitTorrent desktop client built with C++20, Qt 6 Widgets, CMake, and l
 ## Features
 
 - Add magnet links or `.torrent` files, including drag-and-drop and command-line opening.
+- Register `magnet:` links for the current Windows user. Windows may require selecting Torrent as the default for the `magnet` link type once.
 - Fetch metadata and manage transfers asynchronously through libtorrent; pause, resume, and remove items without deleting downloaded data.
 - Restore the transfer queue on the next launch.
 - Discover peers through DHT and local peer discovery, with UPnP/NAT-PMP enabled for router port mapping.
