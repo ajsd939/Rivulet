@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11151b">
+  <meta name="description" content="Torrent is a qBittorrent-inspired BitTorrent client for Windows, built with C++, Qt, and libtorrent.">
+  <title>Torrent — a focused BitTorrent client</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11151b;
+      --panel: #191f28;
+      --panel-raised: #202833;
+      --line: #303b48;
+      --text: #eef2f7;
+      --muted: #a7b2c0;
+      --accent: #82a9d8;
+      --accent-strong: #a9c7eb;
+      --green: #88c7ad;
+      font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 70% -15%, #27384a 0, transparent 42rem),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    a { color: var(--accent-strong); }
+    a:hover { color: #fff; }
+
+    .wrap {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    header {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: inline-flex;
+      gap: 12px;
+      align-items: center;
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: .01em;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #6784a4;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #324b66, #202a35);
+      color: #d7e8fb;
+      font-size: 15px;
+    }
+
+    nav { display: flex; gap: 24px; align-items: center; }
+    nav a { color: var(--muted); font-size: 14px; text-decoration: none; }
+    nav a:hover { color: var(--text); }
+
+    .button {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 17px;
+      border: 1px solid #779bc2;
+      border-radius: 7px;
+      background: #52779e;
+      color: #fff;
+      font-weight: 650;
+      text-decoration: none;
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .button:hover { background: #648bb5; color: #fff; transform: translateY(-1px); }
+    .button.secondary { background: transparent; border-color: var(--line); color: var(--text); }
+    .button.secondary:hover { background: var(--panel-raised); }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.08fr .92fr;
+      gap: 64px;
+      align-items: center;
+      padding: 90px 0 84px;
+    }
+
+    .eyebrow {
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 650px;
+      margin: 16px 0;
+      font-size: clamp(42px, 6vw, 68px);
+      line-height: 1.04;
+      letter-spacing: -.045em;
+    }
+
+    .hero p {
+      max-width: 570px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+
+    .availability {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .availability span:first-child { color: var(--accent-strong); }
+
+    .mock-window {
+      overflow: hidden;
+      border: 1px solid #3a4654;
+      border-radius: 12px;
+      background: #1a1e23;
+      box-shadow: 0 28px 80px #0007;
+      transform: perspective(1000px) rotateY(-5deg) rotateX(2deg);
+    }
+
+    .mock-titlebar {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      height: 36px;
+      padding: 0 13px;
+      border-bottom: 1px solid #343b44;
+      color: #d4d9e0;
+      font-size: 11px;
+    }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #627080; }
+    .mock-title { margin-left: 6px; }
+
+    .mock-content { display: grid; grid-template-columns: 104px 1fr; min-height: 250px; }
+
+    .mock-side {
+      padding: 17px 10px;
+      border-right: 1px solid #343b44;
+      color: #9ca8b5;
+      font-size: 10px;
+    }
+
+    .mock-side div { padding: 5px 8px; border-radius: 4px; }
+    .mock-side .active { background: #35485c; color: #e5eef8; }
+
+    .mock-main { padding: 15px 13px; }
+
+    .mock-toolbar { display: flex; gap: 5px; margin-bottom: 12px; }
+    .mock-toolbar span {
+      padding: 4px 7px;
+      border: 1px solid #3c4651;
+      border-radius: 3px;
+      color: #c2cbd5;
+      font-size: 9px;
+    }
+
+    .mock-row {
+      display: grid;
+      grid-template-columns: 1.4fr .7fr .55fr;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 8px;
+      border-top: 1px solid #303740;
+      color: #dce2e9;
+      font-size: 9px;
+    }
+
+    .mock-row.selected { border: 1px solid #587798; border-radius: 6px; background: #29394a; }
+    .mock-name small { display: block; margin-top: 2px; color: #93a2b3; }
+    .progress { height: 9px; border: 1px solid #4d5967; background: #20252b; }
+    .progress i { display: block; width: 73%; height: 100%; background: #839fbe; }
+    .mock-status { color: #9ccdb7; }
+
+    section { padding: 74px 0; border-top: 1px solid var(--line); }
+
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 28px;
+    }
+
+    h2 { margin: 0; font-size: clamp(27px, 4vw, 38px); letter-spacing: -.03em; }
+    .section-heading p { max-width: 490px; margin: 0; color: var(--muted); }
+
+    .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+
+    .card {
+      min-height: 190px;
+      padding: 21px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: linear-gradient(155deg, #1a212b, #151a21);
+    }
+
+    .card-icon {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      margin-bottom: 17px;
+      border: 1px solid #42556a;
+      border-radius: 8px;
+      background: #243345;
+      color: var(--accent-strong);
+      font-size: 17px;
+    }
+
+    h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .setup {
+      display: grid;
+      grid-template-columns: .8fr 1.2fr;
+      gap: 40px;
+      align-items: start;
+    }
+
+    .setup-copy p { color: var(--muted); }
+    .setup-copy ul { padding-left: 18px; color: var(--muted); }
+    .setup-copy li { margin: 6px 0; }
+
+    .code-card {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #0c1015;
+    }
+
+    .code-label {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      color: #c8d3df;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    pre {
+      overflow-x: auto;
+      margin: 0;
+      padding: 18px;
+      color: #d2e0ef;
+      font: 13px/1.7 "Cascadia Code", Consolas, monospace;
+    }
+
+    .note {
+      margin-top: 16px;
+      padding: 13px 15px;
+      border-left: 3px solid #779bc2;
+      background: #192431;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .closing {
+      display: flex;
+      justify-content: space-between;
+      gap: 30px;
+      align-items: center;
+      padding: 25px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: linear-gradient(110deg, #1c2835, #171d25);
+    }
+
+    .closing p { margin: 5px 0 0; color: var(--muted); }
+    footer { padding: 32px 0; color: #8793a1; font-size: 13px; }
+    footer .wrap { display: flex; justify-content: space-between; gap: 20px; }
+
+    @media (max-width: 850px) {
+      .hero { grid-template-columns: 1fr; gap: 40px; padding: 64px 0; }
+      .mock-window { max-width: 650px; transform: none; }
+      .features { grid-template-columns: repeat(2, 1fr); }
+      .setup { grid-template-columns: 1fr; gap: 20px; }
+    }
+
+    @media (max-width: 560px) {
+      .wrap { width: min(100% - 28px, 1120px); }
+      header { height: 64px; }
+      nav { gap: 12px; }
+      nav a:not(.button) { display: none; }
+      .hero { padding: 52px 0; }
+      .hero p { font-size: 16px; }
+      .mock-content { grid-template-columns: 80px 1fr; }
+      .mock-row { grid-template-columns: 1.2fr .65fr; }
+      .mock-row .mock-status { display: none; }
+      section { padding: 54px 0; }
+      .section-heading, .closing { align-items: flex-start; flex-direction: column; }
+      .features { grid-template-columns: 1fr; }
+      .card { min-height: 0; }
+      footer .wrap { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="#" aria-label="Torrent home">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>Torrent</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#getting-started">Getting started</a>
+        <a class="button secondary" href="https://github.com/ajsd939/Torrent_test">View source</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" style="border-top:0">
+        <div>
+          <div class="eyebrow">A Windows desktop client</div>
+          <h1>Your torrents,<br>in clear view.</h1>
+          <p>A qBittorrent-inspired client with a detailed transfer queue, useful controls, and a calm graphite interface. Built in C++ with Qt and libtorrent.</p>
+          <div class="actions">
+            <a class="button" href="#getting-started">Build the app</a>
+            <a class="button secondary" href="https://github.com/ajsd939/Torrent_test">Explore the repository <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="availability"><span aria-hidden="true">●</span><span>Windows · C++20 · Qt 6 · libtorrent</span></div>
+        </div>
+
+        <div class="mock-window" role="img" aria-label="Illustration of the Torrent client transfer list">
+          <div class="mock-titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="mock-title">Torrent</span></div>
+          <div class="mock-content">
+            <div class="mock-side">
+              <div class="active">All (3)</div>
+              <div>Downloading</div>
+              <div>Seeding</div>
+              <div>Completed</div>
+              <div>Paused</div>
+            </div>
+            <div class="mock-main">
+              <div class="mock-toolbar"><span>＋ Add</span><span>Ⅱ Pause</span><span>⚙ Preferences</span></div>
+              <div class="mock-row selected">
+                <div class="mock-name">Linux distribution<small>Downloading · 3 peers</small></div>
+                <div class="progress"><i></i></div>
+                <div class="mock-status">73%</div>
+              </div>
+              <div class="mock-row">
+                <div class="mock-name">Open source archive<small>Seeding · 8 peers</small></div>
+                <div class="progress"><i style="width:100%"></i></div>
+                <div class="mock-status">Complete</div>
+              </div>
+              <div class="mock-row">
+                <div class="mock-name">Project backup<small>Paused</small></div>
+                <div class="progress"><i style="width:38%"></i></div>
+                <div class="mock-status">38%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="section-heading">
+          <h2>Everything in its place.</h2>
+          <p>Keep an eye on the details that matter without burying the transfer list in clutter.</p>
+        </div>
+        <div class="features">
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">↗</div>
+            <h3>Magnet &amp; torrent files</h3>
+            <p>Add magnet links, open .torrent files, or drop them into the app. Windows can route magnet links to Torrent.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">▤</div>
+            <h3>Detailed queue</h3>
+            <p>See progress, peers, seeds, speeds, ETA, share ratio, and a resizable panel with transfer details.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">⏯</div>
+            <h3>Controls that make sense</h3>
+            <p>Pause downloads, stop seeding, and choose whether downloaded files stay or are deleted when removing a torrent.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">◐</div>
+            <h3>Make it yours</h3>
+            <p>Switch between graphite and light themes, adjust row density, and show or rearrange queue columns.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="getting-started">
+        <div class="setup">
+          <div class="setup-copy">
+            <div class="eyebrow">Getting started</div>
+            <h2>Build it on Windows.</h2>
+            <p>Prebuilt releases are not published yet. Build from source with the MSVC C++ tools, CMake, and vcpkg; the manifest installs Qt and libtorrent.</p>
+            <ul>
+              <li>Visual Studio Build Tools with the MSVC C++ workload</li>
+              <li>CMake and Git</li>
+              <li>vcpkg at <code>C:\vcpkg</code> (or update <code>VCPKG_ROOT</code>)</li>
+            </ul>
+            <div class="note">On first launch Torrent registers the magnet protocol for your Windows user. If another app is already the default, choose Torrent for the <strong>magnet</strong> link type in Windows Default apps.</div>
+          </div>
+          <div class="code-card">
+            <div class="code-label">Developer PowerShell</div>
+            <pre><code>$env:VCPKG_ROOT = "C:\vcpkg"
+cmake --preset windows-msvc
+cmake --build --preset windows-release
+ctest --preset windows-release
+.\out\build\Release\TorrentClient.exe</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section style="border-bottom:0;padding-bottom:72px">
+        <div class="closing">
+          <div>
+            <h2>Open development. Real transfers.</h2>
+            <p>Read the source, report an issue, or follow the project on GitHub.</p>
+          </div>
+          <a class="button" href="https://github.com/ajsd939/Torrent_test">Visit Torrent on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <span>Torrent · C++ / Qt / libtorrent</span>
+      <span>Built for clarity. Open source on <a href="https://github.com/ajsd939/Torrent_test">GitHub</a>.</span>
+    </div>
+  </footer>
+</body>
+</html>
