@@ -10,19 +10,24 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
+#include <QMenuBar>
 #include <QMimeData>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
+#include <QSplitter>
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QTabWidget>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QToolBar>
@@ -30,10 +35,12 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include <algorithm>
+
 namespace torrent_client {
 namespace {
 
-constexpr int kColumnCount = 8;
+constexpr int kColumnCount = 11;
 
 QString bytesText(qint64 bytes)
 {
@@ -97,63 +104,139 @@ QTableWidgetItem* itemFor(const QString& text, Qt::Alignment alignment = Qt::Ali
     return item;
 }
 
+bool matchesCategory(const TransferSnapshot& transfer, const QString& category)
+{
+    const bool completed = transfer.progressPercent >= 100
+        || transfer.state == QStringLiteral("Finished")
+        || transfer.state == QStringLiteral("Seeding");
+    const bool active = transfer.downloadBytesPerSecond > 0
+        || transfer.uploadBytesPerSecond > 0;
+
+    if (category == QStringLiteral("downloading")) {
+        return transfer.state == QStringLiteral("Downloading")
+            || transfer.state == QStringLiteral("Fetching metadata");
+    }
+    if (category == QStringLiteral("seeding")) {
+        return transfer.state == QStringLiteral("Seeding");
+    }
+    if (category == QStringLiteral("completed")) {
+        return completed;
+    }
+    if (category == QStringLiteral("paused")) {
+        return transfer.paused;
+    }
+    if (category == QStringLiteral("active")) {
+        return active;
+    }
+    if (category == QStringLiteral("inactive")) {
+        return !active;
+    }
+    return true;
+}
+
 }
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
 {
     setWindowTitle(QStringLiteral("Torrent"));
-    setMinimumSize(760, 460);
+    setMinimumSize(1000, 640);
+    resize(1280, 800);
     setAcceptDrops(true);
+
+    auto* fileMenu = menuBar()->addMenu(QStringLiteral("&File"));
+    auto* torrentMenu = menuBar()->addMenu(QStringLiteral("&Torrent"));
+    auto* viewMenu = menuBar()->addMenu(QStringLiteral("&View"));
+    auto* toolsMenu = menuBar()->addMenu(QStringLiteral("&Tools"));
+
+    auto* addFileAction = fileMenu->addAction(QStringLiteral("Add torrent file..."));
+    auto* addMagnetAction = fileMenu->addAction(QStringLiteral("Add magnet link..."));
+    fileMenu->addSeparator();
+    auto* exitAction = fileMenu->addAction(QStringLiteral("Exit"));
+
+    auto* pauseAction = torrentMenu->addAction(QStringLiteral("Pause / resume"));
+    auto* removeAction = torrentMenu->addAction(QStringLiteral("Remove torrent"));
+    auto* columnsAction = viewMenu->addAction(QStringLiteral("Choose columns..."));
+    auto* preferencesAction = toolsMenu->addAction(QStringLiteral("Preferences..."));
+
+    connect(addFileAction, &QAction::triggered, this, &MainWindow::addTorrentFile);
+    connect(addMagnetAction, &QAction::triggered, this, &MainWindow::addMagnetDialog);
+    connect(exitAction, &QAction::triggered, this, &QWidget::close);
+    connect(pauseAction, &QAction::triggered, this, &MainWindow::pauseSelected);
+    connect(removeAction, &QAction::triggered, this, &MainWindow::removeSelected);
+    connect(columnsAction, &QAction::triggered, this, [this] {
+        showColumnMenu(QPoint(m_table->horizontalHeader()->width() / 2, 0));
+    });
+    connect(preferencesAction, &QAction::triggered, this, &MainWindow::showPreferences);
+
+    auto* toolbar = addToolBar(QStringLiteral("Transfers"));
+    toolbar->setObjectName(QStringLiteral("transferToolbar"));
+    toolbar->setMovable(false);
+    toolbar->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    toolbar->addAction(addFileAction);
+    toolbar->addAction(addMagnetAction);
+    toolbar->addSeparator();
+    toolbar->addAction(pauseAction);
+    toolbar->addAction(removeAction);
+    toolbar->addSeparator();
+    toolbar->addAction(preferencesAction);
+    toolbar->addSeparator();
+    toolbar->addWidget(new QLabel(QStringLiteral("Search:"), toolbar));
+    m_filter = new QLineEdit(toolbar);
+    m_filter->setObjectName(QStringLiteral("transferSearch"));
+    m_filter->setPlaceholderText(QStringLiteral("Name"));
+    m_filter->setClearButtonEnabled(true);
+    m_filter->setMaximumWidth(320);
+    toolbar->addWidget(m_filter);
 
     auto* central = new QWidget(this);
     auto* layout = new QVBoxLayout(central);
-    layout->setContentsMargins(24, 20, 24, 14);
-    layout->setSpacing(14);
+    layout->setContentsMargins(8, 8, 8, 4);
+    layout->setSpacing(6);
 
-    auto* heading = new QHBoxLayout;
-    auto* titleStack = new QVBoxLayout;
-    auto* title = new QLabel(QStringLiteral("Torrent"), central);
-    title->setObjectName(QStringLiteral("pageTitle"));
-    auto* subtitle = new QLabel(QStringLiteral("A quiet place for your downloads"), central);
-    subtitle->setObjectName(QStringLiteral("subtleText"));
-    titleStack->addWidget(title);
-    titleStack->addWidget(subtitle);
-    heading->addLayout(titleStack);
-    heading->addStretch();
+    auto* splitter = new QSplitter(Qt::Horizontal, central);
+    splitter->setObjectName(QStringLiteral("mainSplitter"));
+    splitter->setChildrenCollapsible(false);
 
-    auto* addMagnet = new QPushButton(QStringLiteral("Add link"), central);
-    addMagnet->setObjectName(QStringLiteral("primaryButton"));
-    auto* addFile = new QPushButton(QStringLiteral("Open torrent"), central);
-    auto* preferences = new QPushButton(QStringLiteral("Preferences"), central);
-    heading->addWidget(addMagnet);
-    heading->addWidget(addFile);
-    heading->addWidget(preferences);
-    layout->addLayout(heading);
+    m_categories = new QListWidget(splitter);
+    m_categories->setObjectName(QStringLiteral("transferCategories"));
+    m_categories->setMinimumWidth(150);
+    m_categories->setMaximumWidth(230);
+    const auto addCategory = [this](const QString& label, const QString& key) {
+        auto* item = new QListWidgetItem(QStringLiteral("%1 (0)").arg(label), m_categories);
+        item->setData(Qt::UserRole, key);
+        item->setData(Qt::UserRole + 1, label);
+    };
+    addCategory(QStringLiteral("All"), QStringLiteral("all"));
+    addCategory(QStringLiteral("Downloading"), QStringLiteral("downloading"));
+    addCategory(QStringLiteral("Seeding"), QStringLiteral("seeding"));
+    addCategory(QStringLiteral("Completed"), QStringLiteral("completed"));
+    addCategory(QStringLiteral("Paused"), QStringLiteral("paused"));
+    addCategory(QStringLiteral("Active"), QStringLiteral("active"));
+    addCategory(QStringLiteral("Inactive"), QStringLiteral("inactive"));
+    m_categories->setCurrentRow(0);
 
-    auto* toolbar = new QToolBar(QStringLiteral("Transfers"), central);
-    toolbar->setMovable(false);
-    toolbar->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    QAction* pauseAction = toolbar->addAction(QStringLiteral("Pause / resume"));
-    QAction* removeAction = toolbar->addAction(QStringLiteral("Remove"));
-    m_filter = new QLineEdit(central);
-    m_filter->setPlaceholderText(QStringLiteral("Filter transfers"));
-    m_filter->setClearButtonEnabled(true);
-    m_filter->setMaximumWidth(260);
-    toolbar->addSeparator();
-    toolbar->addWidget(m_filter);
-    layout->addWidget(toolbar);
+    auto* transferPanel = new QWidget(splitter);
+    auto* transferLayout = new QVBoxLayout(transferPanel);
+    transferLayout->setContentsMargins(0, 0, 0, 0);
+    transferLayout->setSpacing(6);
 
-    m_table = new QTableWidget(0, kColumnCount, central);
+    auto* transferSplitter = new QSplitter(Qt::Vertical, transferPanel);
+    transferSplitter->setObjectName(QStringLiteral("transferDetailsSplitter"));
+    transferSplitter->setChildrenCollapsible(false);
+
+    m_table = new QTableWidget(0, kColumnCount, transferSplitter);
+    m_table->setObjectName(QStringLiteral("transferTable"));
     m_table->setHorizontalHeaderLabels({
-        QStringLiteral("Name"), QStringLiteral("Status"), QStringLiteral("Progress"),
-        QStringLiteral("Size"), QStringLiteral("Down"), QStringLiteral("Up"),
-        QStringLiteral("Seeds"), QStringLiteral("ETA")
+        QStringLiteral("Name"), QStringLiteral("Size"), QStringLiteral("Progress"),
+        QStringLiteral("Status"), QStringLiteral("Seeds"), QStringLiteral("Peers"),
+        QStringLiteral("Downloaded"), QStringLiteral("Down Speed"), QStringLiteral("Up Speed"),
+        QStringLiteral("ETA"), QStringLiteral("Ratio")
     });
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_table->setShowGrid(false);
+    m_table->setShowGrid(true);
     m_table->verticalHeader()->hide();
     m_table->horizontalHeader()->setStretchLastSection(false);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
@@ -161,29 +244,72 @@ MainWindow::MainWindow(QWidget* parent)
     m_table->horizontalHeader()->setSectionsMovable(true);
     m_table->horizontalHeader()->setContextMenuPolicy(Qt::CustomContextMenu);
     m_table->setAlternatingRowColors(true);
-    layout->addWidget(m_table, 1);
+    m_table->horizontalHeader()->setMinimumSectionSize(64);
 
-    auto* hint = new QLabel(QStringLiteral("Drop a magnet link or .torrent file anywhere in this window"), central);
-    hint->setObjectName(QStringLiteral("subtleText"));
-    hint->setAlignment(Qt::AlignCenter);
-    layout->addWidget(hint);
+    auto* detailTabs = new QTabWidget(transferSplitter);
+    detailTabs->setObjectName(QStringLiteral("transferDetailTabs"));
+    auto* generalPage = new QWidget(detailTabs);
+    auto* details = new QGridLayout(generalPage);
+    details->setContentsMargins(10, 8, 10, 8);
+    details->setHorizontalSpacing(12);
+    details->setVerticalSpacing(6);
+
+    const auto addDetail = [this, details](int row, int column,
+                                const QString& label, const QString& key, int span = 1) {
+        auto* caption = new QLabel(label, details->parentWidget());
+        caption->setObjectName(QStringLiteral("detailCaption"));
+        auto* value = new QLabel(QStringLiteral("-"), details->parentWidget());
+        value->setObjectName(QStringLiteral("detail_%1").arg(key));
+        value->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        details->addWidget(caption, row, column * 2);
+        details->addWidget(value, row, column * 2 + 1, 1, span);
+        m_detailValues.insert(key, value);
+    };
+    addDetail(0, 0, QStringLiteral("Name"), QStringLiteral("name"), 5);
+    addDetail(1, 0, QStringLiteral("Status"), QStringLiteral("status"));
+    addDetail(1, 1, QStringLiteral("Progress"), QStringLiteral("progress"));
+    addDetail(2, 0, QStringLiteral("Total size"), QStringLiteral("size"));
+    addDetail(2, 1, QStringLiteral("Downloaded"), QStringLiteral("downloaded"));
+    addDetail(3, 0, QStringLiteral("Uploaded"), QStringLiteral("uploaded"));
+    addDetail(3, 1, QStringLiteral("Share ratio"), QStringLiteral("ratio"));
+    addDetail(4, 0, QStringLiteral("Download speed"), QStringLiteral("downloadSpeed"));
+    addDetail(4, 1, QStringLiteral("Upload speed"), QStringLiteral("uploadSpeed"));
+    addDetail(5, 0, QStringLiteral("Seeds"), QStringLiteral("seeds"));
+    addDetail(5, 1, QStringLiteral("Peers"), QStringLiteral("peers"));
+    addDetail(6, 0, QStringLiteral("ETA"), QStringLiteral("eta"));
+    addDetail(6, 1, QStringLiteral("Save path"), QStringLiteral("savePath"), 3);
+    details->setColumnStretch(3, 1);
+    detailTabs->addTab(generalPage, QStringLiteral("General"));
+
+    transferSplitter->addWidget(m_table);
+    transferSplitter->addWidget(detailTabs);
+    transferSplitter->setStretchFactor(0, 3);
+    transferSplitter->setStretchFactor(1, 1);
+    transferSplitter->setSizes({450, 220});
+    transferLayout->addWidget(transferSplitter);
+    splitter->addWidget(m_categories);
+    splitter->addWidget(transferPanel);
+    splitter->setStretchFactor(0, 0);
+    splitter->setStretchFactor(1, 1);
+    splitter->setSizes({190, 1090});
+    layout->addWidget(splitter, 1);
 
     setCentralWidget(central);
     statusBar()->showMessage(QStringLiteral("Ready"));
 
-    connect(addMagnet, &QPushButton::clicked, this, &MainWindow::addMagnetDialog);
-    connect(addFile, &QPushButton::clicked, this, &MainWindow::addTorrentFile);
-    connect(preferences, &QPushButton::clicked, this, &MainWindow::showPreferences);
-    connect(pauseAction, &QAction::triggered, this, &MainWindow::pauseSelected);
-    connect(removeAction, &QAction::triggered, this, &MainWindow::removeSelected);
+    m_downloadRateLabel = new QLabel(QStringLiteral("Down: 0 B/s"), this);
+    m_uploadRateLabel = new QLabel(QStringLiteral("Up: 0 B/s"), this);
+    statusBar()->addPermanentWidget(m_downloadRateLabel);
+    statusBar()->addPermanentWidget(m_uploadRateLabel);
+
     connect(m_filter, &QLineEdit::textChanged, this, [this](const QString& text) {
-        const QString needle = text.trimmed();
-        for (int row = 0; row < m_table->rowCount(); ++row) {
-            const bool matches = m_table->item(row, 0)->text().contains(
-                needle, Qt::CaseInsensitive);
-            m_table->setRowHidden(row, !matches);
-        }
+        Q_UNUSED(text);
+        applyTransferFilter();
     });
+    connect(m_categories, &QListWidget::currentRowChanged, this,
+        [this](int) { applyTransferFilter(); });
+    connect(m_table, &QTableWidget::itemSelectionChanged,
+        this, &MainWindow::updateSelectedDetails);
     connect(m_table->horizontalHeader(), &QHeaderView::customContextMenuRequested,
         this, &MainWindow::showColumnMenu);
     connect(&m_engine, &TransferEngine::transferUpdated,
@@ -201,6 +327,7 @@ MainWindow::MainWindow(QWidget* parent)
         if (m_savedTransfers.remove(id) > 0) {
             persistTransfers();
         }
+        m_transferSnapshots.remove(id);
         const auto rowIt = m_rowById.find(id);
         if (rowIt != m_rowById.end()) {
             const int row = rowIt.value();
@@ -212,6 +339,9 @@ MainWindow::MainWindow(QWidget* parent)
                 }
             }
         }
+        updateCategoryCounts();
+        updateAggregateRates();
+        updateSelectedDetails();
     });
     connect(&m_engine, &TransferEngine::errorOccurred, this, [this](const QString& message) {
         statusBar()->showMessage(message, 8000);
@@ -219,6 +349,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     restoreWindowState();
     applyPreferences();
+    updateCategoryCounts();
+    updateSelectedDetails();
     restoreTransfers();
 }
 
@@ -351,9 +483,10 @@ void MainWindow::showColumnMenu(const QPoint& position)
 {
     QMenu menu(this);
     const QStringList labels = {
-        QStringLiteral("Name"), QStringLiteral("Status"), QStringLiteral("Progress"),
-        QStringLiteral("Size"), QStringLiteral("Down"), QStringLiteral("Up"),
-        QStringLiteral("Seeds"), QStringLiteral("ETA")
+        QStringLiteral("Name"), QStringLiteral("Size"), QStringLiteral("Progress"),
+        QStringLiteral("Status"), QStringLiteral("Seeds"), QStringLiteral("Peers"),
+        QStringLiteral("Downloaded"), QStringLiteral("Down Speed"), QStringLiteral("Up Speed"),
+        QStringLiteral("ETA"), QStringLiteral("Ratio")
     };
     for (int column = 0; column < kColumnCount; ++column) {
         auto* action = menu.addAction(labels.at(column));
@@ -377,42 +510,61 @@ void MainWindow::applyPreferences()
     if (light) {
         setStyleSheet(QStringLiteral(
             "QMainWindow, QDialog, QWidget { background: #e7e8eb; color: #24262a; }"
+            "QMenuBar, QMenu, QToolBar { background: #e1e2e5; color: #24262a; }"
+            "QMenuBar::item:selected, QMenu::item:selected { background: #d3d9e3; }"
+            "QToolBar { spacing: 5px; padding: 4px; border-bottom: 1px solid #cdd0d5; }"
+            "QToolButton { background: #e1e2e5; border: 1px solid transparent; "
+            "border-radius: 2px; padding: 5px 8px; }"
+            "QToolButton:hover { background: #d9dce1; border-color: #cdd0d5; }"
+            "QListWidget { background: #e1e2e5; border: 1px solid #cdd0d5; "
+            "padding: 3px; }"
+            "QListWidget::item { padding: 7px 6px; }"
+            "QListWidget::item:selected { background: #cbd4e1; color: #202a38; }"
             "QTableWidget { background: #f0f1f3; alternate-background-color: #e9eaed; "
-            "selection-background-color: #d3d9e3; border: 1px solid #d2d4d8; }"
+            "selection-background-color: #cbd4e1; gridline-color: #d9dbe0; "
+            "border: 1px solid #cdd0d5; }"
             "QHeaderView::section { background: #e1e2e5; color: #555a62; border: none; "
-            "padding: 8px; border-bottom: 1px solid #cdd0d5; }"
-            "QPushButton, QToolBar { background: #e1e2e5; border: 1px solid #cdd0d5; "
-            "border-radius: 6px; padding: 7px 12px; }"
-            "QPushButton:hover { background: #d9dce1; }"
-            "QPushButton#primaryButton { background: #394d66; color: white; border: none; }"
+            "padding: 6px 8px; border-bottom: 1px solid #cdd0d5; }"
             "QLineEdit, QComboBox, QSpinBox { background: #f6f7f8; border: 1px solid #cdd0d5; "
-            "border-radius: 5px; padding: 6px; }"
-            "QProgressBar { background: #d8dbe0; border: none; border-radius: 3px; "
-            "text-align: center; }"
-            "QProgressBar::chunk { background: #647d9e; border-radius: 3px; }"
-            "QLabel#pageTitle { font-size: 22px; font-weight: 600; }"
-            "QLabel#subtleText { color: #777d87; }"));
+            "border-radius: 2px; padding: 4px; }"
+            "QProgressBar { background: #d8dbe0; border: 1px solid #c5c8cd; "
+            "border-radius: 0px; padding: 1px; text-align: center; }"
+            "QProgressBar::chunk { background: #647d9e; border-radius: 0px; }"
+            "QTabWidget::pane { border: 1px solid #cdd0d5; }"
+            "QTabBar::tab { background: #e1e2e5; padding: 5px 12px; "
+            "border: 1px solid #cdd0d5; }"
+            "QTabBar::tab:selected { background: #f0f1f3; }"
+            "QLabel#detailCaption { color: #626873; }"));
     } else {
         setStyleSheet(QStringLiteral(
             "QMainWindow, QDialog, QWidget { background: #202124; color: #e6e8eb; }"
+            "QMenuBar, QMenu, QToolBar { background: #292b2e; color: #e6e8eb; }"
+            "QMenuBar::item:selected, QMenu::item:selected { background: #3a414c; }"
+            "QToolBar { spacing: 5px; padding: 4px; border-bottom: 1px solid #383a3f; }"
+            "QToolButton { background: #292b2e; border: 1px solid transparent; "
+            "border-radius: 2px; padding: 5px 8px; }"
+            "QToolButton:hover { background: #34373c; border-color: #45484e; }"
+            "QListWidget { background: #25272a; border: 1px solid #383a3f; padding: 3px; }"
+            "QListWidget::item { padding: 7px 6px; }"
+            "QListWidget::item:selected { background: #3a414c; color: #f1f3f6; }"
             "QTableWidget { background: #25272a; alternate-background-color: #292b2e; "
-            "selection-background-color: #3a414c; border: 1px solid #383a3f; }"
+            "selection-background-color: #3a414c; gridline-color: #34363a; "
+            "border: 1px solid #383a3f; }"
             "QHeaderView::section { background: #292b2e; color: #aeb3bc; border: none; "
-            "padding: 8px; border-bottom: 1px solid #383a3f; }"
-            "QPushButton, QToolBar { background: #2b2d31; border: 1px solid #3c3e43; "
-            "border-radius: 6px; padding: 7px 12px; }"
-            "QPushButton:hover { background: #34373c; }"
-            "QPushButton#primaryButton { background: #667d9a; color: #101317; border: none; }"
+            "padding: 6px 8px; border-bottom: 1px solid #383a3f; }"
             "QLineEdit, QComboBox, QSpinBox { background: #292b2e; border: 1px solid #3c3e43; "
-            "border-radius: 5px; padding: 6px; }"
-            "QProgressBar { background: #34363a; border: none; border-radius: 3px; "
-            "text-align: center; }"
-            "QProgressBar::chunk { background: #8299b5; border-radius: 3px; }"
-            "QLabel#pageTitle { font-size: 22px; font-weight: 600; }"
-            "QLabel#subtleText { color: #969ba4; }"));
+            "border-radius: 2px; padding: 4px; }"
+            "QProgressBar { background: #34363a; border: 1px solid #45484e; "
+            "border-radius: 0px; padding: 1px; text-align: center; }"
+            "QProgressBar::chunk { background: #8299b5; border-radius: 0px; }"
+            "QTabWidget::pane { border: 1px solid #383a3f; }"
+            "QTabBar::tab { background: #292b2e; padding: 5px 12px; "
+            "border: 1px solid #383a3f; }"
+            "QTabBar::tab:selected { background: #25272a; }"
+            "QLabel#detailCaption { color: #aeb3bc; }"));
     }
-    m_table->verticalHeader()->setDefaultSectionSize(compact ? 28 : 38);
-    m_table->horizontalHeader()->setDefaultSectionSize(compact ? 74 : 92);
+    m_table->verticalHeader()->setDefaultSectionSize(compact ? 24 : 32);
+    m_table->horizontalHeader()->setDefaultSectionSize(compact ? 64 : 82);
 
     const qint64 downloadLimit = settings.value(QStringLiteral("limits/download"), 0).toLongLong();
     const qint64 uploadLimit = settings.value(QStringLiteral("limits/upload"), 0).toLongLong();
@@ -422,6 +574,7 @@ void MainWindow::applyPreferences()
 
 void MainWindow::updateTransfer(const TransferSnapshot& transfer)
 {
+    m_transferSnapshots.insert(transfer.id, transfer);
     int row = m_rowById.value(transfer.id, -1);
     if (row < 0) {
         row = m_table->rowCount();
@@ -431,21 +584,121 @@ void MainWindow::updateTransfer(const TransferSnapshot& transfer)
             m_table->setItem(row, column, itemFor(QString()));
         }
         m_table->item(row, 0)->setData(Qt::UserRole, QVariant::fromValue(transfer.id));
-        m_table->setCellWidget(row, 2, new QProgressBar(m_table));
+        auto* progress = new QProgressBar(m_table);
+        progress->setObjectName(QStringLiteral("torrentProgress"));
+        progress->setMinimumHeight(18);
+        m_table->setCellWidget(row, 2, progress);
     }
 
     m_table->item(row, 0)->setText(transfer.name);
-    m_table->item(row, 1)->setText(transfer.state);
+    m_table->item(row, 1)->setText(bytesText(transfer.totalBytes));
     auto* progress = qobject_cast<QProgressBar*>(m_table->cellWidget(row, 2));
     progress->setRange(0, 100);
-    progress->setValue(transfer.progressPercent);
+    progress->setValue(std::clamp(transfer.progressPercent, 0, 100));
     progress->setFormat(QStringLiteral("%1%").arg(transfer.progressPercent));
-    m_table->item(row, 3)->setText(bytesText(transfer.totalBytes));
-    m_table->item(row, 4)->setText(rateText(transfer.downloadBytesPerSecond));
-    m_table->item(row, 5)->setText(rateText(transfer.uploadBytesPerSecond));
-    m_table->item(row, 6)->setText(QStringLiteral("%1 / %2").arg(transfer.seeds).arg(transfer.peers));
-    m_table->item(row, 7)->setText(etaText(transfer.etaSeconds));
-    m_table->setRowHidden(row, !transfer.name.contains(m_filter->text().trimmed(), Qt::CaseInsensitive));
+    m_table->item(row, 3)->setText(transfer.state);
+    m_table->item(row, 4)->setText(QString::number(transfer.seeds));
+    m_table->item(row, 5)->setText(QString::number(transfer.peers));
+    m_table->item(row, 6)->setText(bytesText(transfer.downloadedBytes));
+    m_table->item(row, 7)->setText(rateText(transfer.downloadBytesPerSecond));
+    m_table->item(row, 8)->setText(rateText(transfer.uploadBytesPerSecond));
+    m_table->item(row, 9)->setText(etaText(transfer.etaSeconds));
+    m_table->item(row, 10)->setText(transfer.shareRatio < 0.0
+        ? QStringLiteral("N/A") : QString::number(transfer.shareRatio, 'f', 2));
+    applyTransferFilter();
+    updateCategoryCounts();
+    updateAggregateRates();
+    if (m_table->currentRow() == row) {
+        updateSelectedDetails();
+    }
+}
+
+void MainWindow::applyTransferFilter()
+{
+    const QString category = m_categories->currentItem()
+        ? m_categories->currentItem()->data(Qt::UserRole).toString()
+        : QStringLiteral("all");
+    const QString needle = m_filter->text().trimmed();
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        const quint64 id = m_table->item(row, 0)->data(Qt::UserRole).toULongLong();
+        const auto transfer = m_transferSnapshots.constFind(id);
+        const bool categoryMatches = transfer == m_transferSnapshots.cend()
+            || matchesCategory(transfer.value(), category);
+        const bool textMatches = m_table->item(row, 0)->text().contains(
+            needle, Qt::CaseInsensitive);
+        m_table->setRowHidden(row, !categoryMatches || !textMatches);
+    }
+}
+
+void MainWindow::updateCategoryCounts()
+{
+    if (!m_categories) {
+        return;
+    }
+    for (int row = 0; row < m_categories->count(); ++row) {
+        auto* item = m_categories->item(row);
+        const QString key = item->data(Qt::UserRole).toString();
+        int count = 0;
+        for (auto transfer = m_transferSnapshots.cbegin();
+             transfer != m_transferSnapshots.cend(); ++transfer) {
+            if (matchesCategory(transfer.value(), key)) {
+                ++count;
+            }
+        }
+        item->setText(QStringLiteral("%1 (%2)")
+                          .arg(item->data(Qt::UserRole + 1).toString())
+                          .arg(count));
+    }
+}
+
+void MainWindow::updateSelectedDetails()
+{
+    const int row = m_table->currentRow();
+    const auto setDetail = [this](const QString& key, const QString& value) {
+        if (QLabel* label = m_detailValues.value(key, nullptr)) {
+            label->setText(value);
+        }
+    };
+    if (row < 0) {
+        for (auto it = m_detailValues.cbegin(); it != m_detailValues.cend(); ++it) {
+            it.value()->setText(QStringLiteral("-"));
+        }
+        setDetail(QStringLiteral("name"), QStringLiteral("Select a transfer to view details"));
+        return;
+    }
+
+    const quint64 id = m_table->item(row, 0)->data(Qt::UserRole).toULongLong();
+    const auto it = m_transferSnapshots.constFind(id);
+    if (it == m_transferSnapshots.cend()) {
+        return;
+    }
+    const TransferSnapshot& transfer = it.value();
+    setDetail(QStringLiteral("name"), transfer.name);
+    setDetail(QStringLiteral("status"), transfer.state);
+    setDetail(QStringLiteral("progress"), QStringLiteral("%1%").arg(transfer.progressPercent));
+    setDetail(QStringLiteral("size"), bytesText(transfer.totalBytes));
+    setDetail(QStringLiteral("downloaded"), bytesText(transfer.downloadedBytes));
+    setDetail(QStringLiteral("uploaded"), bytesText(transfer.uploadedBytes));
+    setDetail(QStringLiteral("ratio"), transfer.shareRatio < 0.0
+        ? QStringLiteral("N/A") : QString::number(transfer.shareRatio, 'f', 2));
+    setDetail(QStringLiteral("downloadSpeed"), rateText(transfer.downloadBytesPerSecond));
+    setDetail(QStringLiteral("uploadSpeed"), rateText(transfer.uploadBytesPerSecond));
+    setDetail(QStringLiteral("seeds"), QString::number(transfer.seeds));
+    setDetail(QStringLiteral("peers"), QString::number(transfer.peers));
+    setDetail(QStringLiteral("eta"), etaText(transfer.etaSeconds));
+    setDetail(QStringLiteral("savePath"), transfer.savePath);
+}
+
+void MainWindow::updateAggregateRates()
+{
+    qint64 downloadRate = 0;
+    qint64 uploadRate = 0;
+    for (auto it = m_transferSnapshots.cbegin(); it != m_transferSnapshots.cend(); ++it) {
+        downloadRate += it.value().downloadBytesPerSecond;
+        uploadRate += it.value().uploadBytesPerSecond;
+    }
+    m_downloadRateLabel->setText(QStringLiteral("Down: %1").arg(rateText(downloadRate)));
+    m_uploadRateLabel->setText(QStringLiteral("Up: %1").arg(rateText(uploadRate)));
 }
 
 void MainWindow::restoreTransfers()

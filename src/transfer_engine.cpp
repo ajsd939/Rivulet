@@ -194,6 +194,7 @@ private:
     {
         QString hash;
         QString source;
+        QString savePath;
         lt::torrent_handle handle;
     };
 
@@ -216,7 +217,7 @@ private:
 
         const quint64 id = ++m_nextId;
         m_hashToId.insert(hash, id);
-        m_transfers.emplace(id, TransferEntry{hash, source, {}});
+        m_transfers.emplace(id, TransferEntry{hash, source, savePath, {}});
         emit transferAdded(id, input, savePath, isMagnet);
         m_session->async_add_torrent(std::move(params));
     }
@@ -256,6 +257,7 @@ private:
                 pending.id = id;
                 pending.name = entry.source;
                 pending.state = QStringLiteral("Fetching metadata");
+                pending.savePath = entry.savePath;
                 emit transferUpdated(pending);
                 continue;
             }
@@ -271,11 +273,16 @@ private:
             snapshot.state = snapshot.paused ? QStringLiteral("Paused") : stateName(status.state);
             snapshot.totalBytes = status.total_wanted;
             snapshot.downloadedBytes = status.total_wanted_done;
+            snapshot.uploadedBytes = status.all_time_upload;
             snapshot.downloadBytesPerSecond = status.download_rate;
             snapshot.uploadBytesPerSecond = status.upload_rate;
+            snapshot.shareRatio = status.all_time_download > 0
+                ? static_cast<double>(status.all_time_upload) / status.all_time_download
+                : -1.0;
             snapshot.progressPercent = static_cast<int>(status.progress * 100.0f);
             snapshot.seeds = status.num_seeds;
             snapshot.peers = status.num_peers;
+            snapshot.savePath = QString::fromStdString(status.save_path);
             if (snapshot.downloadBytesPerSecond > 0 && snapshot.totalBytes > snapshot.downloadedBytes) {
                 snapshot.etaSeconds = (snapshot.totalBytes - snapshot.downloadedBytes)
                     / snapshot.downloadBytesPerSecond;

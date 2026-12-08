@@ -9,7 +9,10 @@
 
 class QDragEnterEvent;
 class QDropEvent;
+class QLabel;
 class QLineEdit;
+class QListWidget;
+class QTabWidget;
 class QTableWidget;
 
 namespace torrent_client {
@@ -38,6 +41,10 @@ private:
     void showColumnMenu(const QPoint& position);
     void applyPreferences();
     void updateTransfer(const TransferSnapshot& transfer);
+    void applyTransferFilter();
+    void updateCategoryCounts();
+    void updateSelectedDetails();
+    void updateAggregateRates();
     void restoreTransfers();
     void persistTransfers();
     void restoreWindowState();
@@ -45,8 +52,13 @@ private:
 
     TransferEngine m_engine;
     QTableWidget* m_table = nullptr;
+    QListWidget* m_categories = nullptr;
     QLineEdit* m_filter = nullptr;
+    QHash<QString, QLabel*> m_detailValues;
+    QLabel* m_downloadRateLabel = nullptr;
+    QLabel* m_uploadRateLabel = nullptr;
     QHash<quint64, int> m_rowById;
+    QHash<quint64, TransferSnapshot> m_transferSnapshots;
     QMap<quint64, QVariantMap> m_savedTransfers;
 };
 

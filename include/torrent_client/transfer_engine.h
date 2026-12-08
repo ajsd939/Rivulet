@@ -14,13 +14,16 @@ struct TransferSnapshot
     QString state;
     qint64 totalBytes = 0;
     qint64 downloadedBytes = 0;
+    qint64 uploadedBytes = 0;
     qint64 downloadBytesPerSecond = 0;
     qint64 uploadBytesPerSecond = 0;
     qint64 etaSeconds = -1;
+    double shareRatio = -1.0;
     int progressPercent = 0;
     int seeds = 0;
     int peers = 0;
     bool paused = false;
+    QString savePath;
 };
 
 class TransferEngine final : public QObject

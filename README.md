@@ -1,6 +1,6 @@
 # Torrent
 
-A minimalist Windows BitTorrent desktop client built with C++20, Qt 6 Widgets, CMake, and libtorrent-rasterbar. The default interface uses a dark graphite-gray palette, with a light-gray alternative.
+A Windows BitTorrent desktop client built with C++20, Qt 6 Widgets, CMake, and libtorrent-rasterbar. Its qBittorrent-inspired layout has transfer filters, a detailed queue, and a resizable General information pane. The default interface uses a dark graphite-gray palette, with a light-gray alternative.
 
 ## Features
 
@@ -8,6 +8,7 @@ A minimalist Windows BitTorrent desktop client built with C++20, Qt 6 Widgets, C
 - Fetch metadata and manage transfers asynchronously through libtorrent; pause, resume, and remove items without deleting downloaded data.
 - Restore the transfer queue on the next launch.
 - Discover peers through DHT and local peer discovery, with UPnP/NAT-PMP enabled for router port mapping.
+- Inspect transfer size, progress, state, seeds, peers, downloaded/uploaded totals, speeds, ETA, share ratio, and save path.
 - Customize the theme, compact row density, visible/reorderable transfer columns, download folder, and global speed limits.
 - Filter the transfer list by name.
 
@@ -35,4 +36,4 @@ Pass a magnet URI or `.torrent` path as an argument to open it directly. The fir
 
 ## Tests and verification
 
-`TorrentClientTests` validates magnet URI parsing, rejects malformed input, reads valid and invalid metainfo files, and checks both appearance presets. Queue entries are restored on launch and existing data is rechecked; magnet metadata is fetched again because libtorrent resume-data persistence is not implemented. Live peer discovery and actual swarm throughput require external peers and are not deterministic unit-test cases.
+`TorrentClientTests` validates magnet URI parsing, rejects malformed input, reads valid and invalid metainfo files, and checks the detailed layout, rectangular progress-bar styling, and both appearance presets. Queue entries are restored on launch and existing data is rechecked; magnet metadata is fetched again because libtorrent resume-data persistence is not implemented. Live peer discovery and actual swarm throughput require external peers and are not deterministic unit-test cases.

@@ -1,6 +1,8 @@
 #include <QFile>
 #include <QHeaderView>
+#include <QListWidget>
 #include <QSettings>
+#include <QTabWidget>
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -87,9 +89,13 @@ private slots:
             torrent_client::MainWindow window;
             const auto* table = window.findChild<QTableWidget*>();
             QVERIFY(table);
-            QCOMPARE(table->columnCount(), 8);
+            QCOMPARE(table->columnCount(), 11);
             QVERIFY(table->horizontalHeader()->sectionsMovable());
-            QCOMPARE(table->verticalHeader()->defaultSectionSize(), 38);
+            QCOMPARE(table->verticalHeader()->defaultSectionSize(), 32);
+            QVERIFY(window.findChild<QListWidget*>(QStringLiteral("transferCategories")));
+            QCOMPARE(window.findChild<QListWidget*>()->count(), 7);
+            QCOMPARE(window.findChild<QTabWidget*>()->count(), 1);
+            QVERIFY(window.styleSheet().contains(QStringLiteral("border-radius: 0px")));
             QVERIFY(window.styleSheet().contains(QStringLiteral("#202124")));
         }
 
@@ -99,7 +105,7 @@ private slots:
             torrent_client::MainWindow window;
             const auto* table = window.findChild<QTableWidget*>();
             QVERIFY(table);
-            QCOMPARE(table->verticalHeader()->defaultSectionSize(), 28);
+            QCOMPARE(table->verticalHeader()->defaultSectionSize(), 24);
             QVERIFY(window.styleSheet().contains(QStringLiteral("#e7e8eb")));
         }
         settings.remove(QStringLiteral("appearance/theme"));
