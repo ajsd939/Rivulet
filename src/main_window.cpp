@@ -9,17 +9,20 @@
 #include <QDropEvent>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
+#include <QColor>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMimeData>
+#include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
@@ -27,9 +30,11 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStyledItemDelegate>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTableWidgetItem>
+#include <QTableView>
 #include <QToolBar>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -134,6 +139,60 @@ bool matchesCategory(const TransferSnapshot& transfer, const QString& category)
     return true;
 }
 
+class TransferSelectionDelegate final : public QStyledItemDelegate
+{
+public:
+    explicit TransferSelectionDelegate(QTableWidget* table)
+        : QStyledItemDelegate(table)
+        , m_table(table)
+    {
+    }
+
+    void paint(QPainter* painter, const QStyleOptionViewItem& option,
+        const QModelIndex& index) const override
+    {
+        if (!(option.state & QStyle::State_Selected)) {
+            QStyledItemDelegate::paint(painter, option, index);
+            return;
+        }
+
+        auto* header = m_table->horizontalHeader();
+        int firstVisibleVisualIndex = m_table->columnCount();
+        for (int column = 0; column < m_table->columnCount(); ++column) {
+            if (!m_table->isColumnHidden(column)) {
+                firstVisibleVisualIndex = std::min(firstVisibleVisualIndex,
+                    header->visualIndex(column));
+            }
+        }
+
+        painter->save();
+        if (header->visualIndex(index.column()) == firstVisibleVisualIndex) {
+            painter->setClipRect(m_table->viewport()->rect(), Qt::ReplaceClip);
+            painter->setRenderHint(QPainter::Antialiasing);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(m_table->property("selectionFill").value<QColor>());
+            const QRect rowRect(0, option.rect.top() + 2,
+                m_table->viewport()->width(), option.rect.height() - 4);
+            painter->drawRoundedRect(rowRect, 6, 6);
+        }
+
+        const QString text = index.data(Qt::DisplayRole).toString();
+        if (!text.isEmpty()) {
+            painter->setClipRect(option.rect, Qt::IntersectClip);
+            painter->setFont(option.font);
+            painter->setPen(m_table->property("selectionText").value<QColor>());
+            const QRect textRect = option.rect.adjusted(6, 0, -6, 0);
+            const QString elided = QFontMetrics(option.font).elidedText(
+                text, option.textElideMode, textRect.width());
+            painter->drawText(textRect, option.displayAlignment, elided);
+        }
+        painter->restore();
+    }
+
+private:
+    QTableWidget* m_table;
+};
+
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -236,7 +295,8 @@ MainWindow::MainWindow(QWidget* parent)
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_table->setShowGrid(true);
+    m_table->setShowGrid(false);
+    m_table->setItemDelegate(new TransferSelectionDelegate(m_table));
     m_table->verticalHeader()->hide();
     m_table->horizontalHeader()->setStretchLastSection(false);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
@@ -506,6 +566,10 @@ void MainWindow::applyPreferences()
     const bool light = settings.value(QStringLiteral("appearance/theme"),
                             QStringLiteral("graphite")).toString() == QStringLiteral("light");
     const bool compact = settings.value(QStringLiteral("appearance/compact"), false).toBool();
+    m_table->setProperty("selectionFill",
+        QColor(light ? QStringLiteral("#b8cce4") : QStringLiteral("#3c566f")));
+    m_table->setProperty("selectionText",
+        QColor(light ? QStringLiteral("#202a38") : QStringLiteral("#f1f3f6")));
 
     if (light) {
         setStyleSheet(QStringLiteral(
@@ -521,13 +585,13 @@ void MainWindow::applyPreferences()
             "QListWidget::item { padding: 7px 6px; }"
             "QListWidget::item:selected { background: #cbd4e1; color: #202a38; }"
             "QTableWidget { background: #f0f1f3; alternate-background-color: #e9eaed; "
-            "selection-background-color: #cbd4e1; gridline-color: #d9dbe0; "
+            "selection-background-color: #b8cce4; gridline-color: #d9dbe0; "
             "border: 1px solid #cdd0d5; }"
             "QHeaderView::section { background: #e1e2e5; color: #555a62; border: none; "
             "padding: 6px 8px; border-bottom: 1px solid #cdd0d5; }"
             "QLineEdit, QComboBox, QSpinBox { background: #f6f7f8; border: 1px solid #cdd0d5; "
             "border-radius: 2px; padding: 4px; }"
-            "QProgressBar { background: #d8dbe0; border: 1px solid #c5c8cd; "
+            "QProgressBar { background: transparent; border: 1px solid #c5c8cd; "
             "border-radius: 0px; padding: 1px; text-align: center; }"
             "QProgressBar::chunk { background: #647d9e; border-radius: 0px; }"
             "QTabWidget::pane { border: 1px solid #cdd0d5; }"
@@ -548,13 +612,13 @@ void MainWindow::applyPreferences()
             "QListWidget::item { padding: 7px 6px; }"
             "QListWidget::item:selected { background: #3a414c; color: #f1f3f6; }"
             "QTableWidget { background: #25272a; alternate-background-color: #292b2e; "
-            "selection-background-color: #3a414c; gridline-color: #34363a; "
+            "selection-background-color: #3c566f; gridline-color: #34363a; "
             "border: 1px solid #383a3f; }"
             "QHeaderView::section { background: #292b2e; color: #aeb3bc; border: none; "
             "padding: 6px 8px; border-bottom: 1px solid #383a3f; }"
             "QLineEdit, QComboBox, QSpinBox { background: #292b2e; border: 1px solid #3c3e43; "
             "border-radius: 2px; padding: 4px; }"
-            "QProgressBar { background: #34363a; border: 1px solid #45484e; "
+            "QProgressBar { background: transparent; border: 1px solid #45484e; "
             "border-radius: 0px; padding: 1px; text-align: center; }"
             "QProgressBar::chunk { background: #8299b5; border-radius: 0px; }"
             "QTabWidget::pane { border: 1px solid #383a3f; }"

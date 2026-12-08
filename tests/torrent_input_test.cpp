@@ -1,5 +1,7 @@
 #include <QFile>
+#include <QColor>
 #include <QHeaderView>
+#include <QImage>
 #include <QListWidget>
 #include <QSettings>
 #include <QTabWidget>
@@ -111,6 +113,33 @@ private slots:
         settings.remove(QStringLiteral("appearance/theme"));
         settings.remove(QStringLiteral("appearance/compact"));
         settings.clear();
+    }
+
+    void selectionHighlightsWholeTorrentRow()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("TorrentClientTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("TorrentClientTests"));
+        QSettings().clear();
+
+        torrent_client::MainWindow window;
+        auto* table = window.findChild<QTableWidget*>(QStringLiteral("transferTable"));
+        QVERIFY(table);
+        table->insertRow(0);
+        for (int column = 0; column < table->columnCount(); ++column) {
+            table->setItem(0, column, new QTableWidgetItem(QStringLiteral("sample")));
+        }
+
+        window.show();
+        QCoreApplication::processEvents();
+        table->selectRow(0);
+        QCoreApplication::processEvents();
+
+        const QColor selectionFill = table->property("selectionFill").value<QColor>();
+        QVERIFY(selectionFill.isValid());
+        const QRect rowRect = table->visualItemRect(table->item(0, 0));
+        const QImage rendered = table->viewport()->grab().toImage();
+        QCOMPARE(rendered.pixelColor(rendered.width() - 8, rowRect.center().y()), selectionFill);
+        QVERIFY(rendered.pixelColor(0, rowRect.top() + 2) != selectionFill);
     }
 };
 
