@@ -10,14 +10,22 @@ if (-not $BuildDirectory) {
 }
 $BuildDirectory = (Resolve-Path $BuildDirectory).Path
 $noticesFile = Join-Path $PSScriptRoot "licenses\THIRD_PARTY_NOTICES.txt"
+$iconFile = (Resolve-Path (Join-Path $PSScriptRoot "..\resources\rivulet.ico")).Path
+$imageFormatPlugin = Join-Path $repositoryRoot "out\build\vcpkg_installed\x64-windows\Qt6\plugins\imageformats\qico.dll"
 $outputDirectory = Join-Path $repositoryRoot "out\installer"
-$outputFile = Join-Path $outputDirectory "TorrentSetup.exe"
+$outputFile = Join-Path $outputDirectory "RivuletSetup.exe"
 
 if (-not (Test-Path $noticesFile -PathType Leaf)) {
     throw "Third-party notices are missing: $noticesFile"
 }
+if (-not (Test-Path $iconFile -PathType Leaf)) {
+    throw "Rivulet icon is missing: $iconFile"
+}
+if (-not (Test-Path $imageFormatPlugin -PathType Leaf)) {
+    throw "Qt's ICO image plugin is missing: $imageFormatPlugin"
+}
 foreach ($file in @(
-    "TorrentClient.exe",
+    "Rivulet.exe",
     "double-conversion.dll",
     "libcrypto-3-x64.dll",
     "libssl-3-x64.dll",
@@ -74,7 +82,9 @@ $arguments = @(
     "/DCRT_DIR=$crtDirectory",
     "/DOUTPUT_FILE=$outputFile",
     "/DNOTICES_FILE=$noticesFile",
-    (Join-Path $PSScriptRoot "TorrentClient.nsi")
+    "/DICON_FILE=$iconFile",
+    "/DIMAGE_FORMAT_PLUGIN_DIR=$(Split-Path $imageFormatPlugin)",
+    (Join-Path $PSScriptRoot "Rivulet.nsi")
 )
 & $makensisPath @arguments
 if ($LASTEXITCODE -ne 0) {

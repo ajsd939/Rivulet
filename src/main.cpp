@@ -2,6 +2,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QIcon>
 
 #include "torrent_client/main_window.h"
 
@@ -54,12 +55,12 @@ bool registerMagnetProtocolHandler(QString* error)
                 + QStringLiteral("\\shell\\open\\command"),
             nullptr, command},
         {QStringLiteral("Software\\TorrentClient\\Capabilities"), L"ApplicationName",
-            QStringLiteral("Torrent")},
+            QStringLiteral("Rivulet")},
         {QStringLiteral("Software\\TorrentClient\\Capabilities"), L"ApplicationDescription",
-            QStringLiteral("BitTorrent client for magnet links")},
+            QStringLiteral("Rivulet BitTorrent client for magnet links")},
         {QStringLiteral("Software\\TorrentClient\\Capabilities\\UrlAssociations"), L"magnet",
             progId},
-        {QStringLiteral("Software\\RegisteredApplications"), L"Torrent",
+        {QStringLiteral("Software\\RegisteredApplications"), L"Rivulet",
             QStringLiteral("Software\\TorrentClient\\Capabilities")}
     };
 
@@ -73,6 +74,24 @@ bool registerMagnetProtocolHandler(QString* error)
             return false;
         }
     }
+
+    HKEY registeredApplications = nullptr;
+    const LONG openStatus = RegOpenKeyExW(HKEY_CURRENT_USER,
+        L"Software\\RegisteredApplications", 0, KEY_QUERY_VALUE | KEY_SET_VALUE,
+        &registeredApplications);
+    if (openStatus == ERROR_SUCCESS) {
+        wchar_t oldCapabilities[256] = {};
+        DWORD valueSize = sizeof(oldCapabilities);
+        DWORD valueType = 0;
+        const LONG queryStatus = RegQueryValueExW(registeredApplications, L"Torrent", nullptr,
+            &valueType, reinterpret_cast<BYTE*>(oldCapabilities), &valueSize);
+        if (queryStatus == ERROR_SUCCESS && valueType == REG_SZ
+            && QString::fromWCharArray(oldCapabilities)
+                == QStringLiteral("Software\\TorrentClient\\Capabilities")) {
+            RegDeleteValueW(registeredApplications, L"Torrent");
+        }
+        RegCloseKey(registeredApplications);
+    }
     return true;
 }
 
@@ -82,8 +101,12 @@ bool registerMagnetProtocolHandler(QString* error)
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
+    QCoreApplication::addLibraryPath(QCoreApplication::applicationDirPath());
     QCoreApplication::setOrganizationName(QStringLiteral("TorrentClient"));
+    // Keep the existing settings location so upgrades retain the transfer queue and preferences.
     QCoreApplication::setApplicationName(QStringLiteral("Torrent"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Rivulet"));
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/rivulet.ico")));
 
 #ifdef Q_OS_WIN
     QString registrationError;

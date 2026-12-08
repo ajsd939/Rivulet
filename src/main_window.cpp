@@ -16,6 +16,7 @@
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QColor>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -199,13 +200,14 @@ private:
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
 {
-    setWindowTitle(QStringLiteral("Torrent"));
+    setWindowTitle(QStringLiteral("Rivulet"));
+    setWindowIcon(QIcon(QStringLiteral(":/icons/rivulet.ico")));
     setMinimumSize(1000, 640);
     resize(1280, 800);
     setAcceptDrops(true);
 
     auto* fileMenu = menuBar()->addMenu(QStringLiteral("&File"));
-    auto* torrentMenu = menuBar()->addMenu(QStringLiteral("&Torrent"));
+    auto* torrentMenu = menuBar()->addMenu(QStringLiteral("&Rivulet"));
     auto* viewMenu = menuBar()->addMenu(QStringLiteral("&View"));
     auto* toolsMenu = menuBar()->addMenu(QStringLiteral("&Tools"));
 

@@ -12,36 +12,45 @@ SetCompressorDictSize 32
 !ifndef CRT_DIR
   !error "Pass /DCRT_DIR=<x64 Microsoft.VC145.CRT directory>."
 !endif
+!ifndef IMAGE_FORMAT_PLUGIN_DIR
+  !error "Pass /DIMAGE_FORMAT_PLUGIN_DIR=<Qt image-format plugin directory>."
+!endif
 !ifndef OUTPUT_FILE
   !error "Pass /DOUTPUT_FILE=<installer output path>."
 !endif
 !ifndef NOTICES_FILE
   !error "Pass /DNOTICES_FILE=<third-party notices path>."
 !endif
+!ifndef ICON_FILE
+  !error "Pass /DICON_FILE=<Rivulet ICO path>."
+!endif
 
-!define PRODUCT_NAME "Torrent"
-!define PRODUCT_VERSION "0.1.0"
-!define PRODUCT_PUBLISHER "Torrent"
-!define PRODUCT_EXE "TorrentClient.exe"
+!define PRODUCT_NAME "Rivulet"
+!define PRODUCT_VERSION "0.1.1"
+!define PRODUCT_PUBLISHER "Rivulet"
+!define PRODUCT_EXE "Rivulet.exe"
 
 Name "${PRODUCT_NAME} ${PRODUCT_VERSION}"
 Caption "${PRODUCT_NAME} ${PRODUCT_VERSION} Setup"
 OutFile "${OUTPUT_FILE}"
-InstallDir "$LOCALAPPDATA\Programs\Torrent"
+Icon "${ICON_FILE}"
+UninstallIcon "${ICON_FILE}"
+InstallDir "$LOCALAPPDATA\Programs\Rivulet"
+InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TorrentClient" "InstallLocation"
 ShowInstDetails show
 ShowUninstDetails show
 
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_HEADER_TEXT "Third-party notices"
-!define MUI_PAGE_HEADER_SUBTEXT "Open-source components included with Torrent"
+!define MUI_PAGE_HEADER_SUBTEXT "Open-source components included with Rivulet"
 !define MUI_LICENSEPAGE_TEXT_TOP "Notices and license terms for bundled third-party components:"
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "Click Next to continue."
 !insertmacro MUI_PAGE_LICENSE "${NOTICES_FILE}"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "Launch Torrent"
+!define MUI_FINISHPAGE_RUN_TEXT "Launch Rivulet"
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -50,7 +59,7 @@ ShowUninstDetails show
 
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP "Torrent requires 64-bit Windows."
+    MessageBox MB_ICONSTOP "Rivulet requires 64-bit Windows."
     Abort
   ${EndIf}
   IfFileExists "$WINDIR\Sysnative\icuuc.dll" icu_runtime_found
@@ -59,10 +68,11 @@ Function .onInit
 icu_runtime_found:
 FunctionEnd
 
-Section "Torrent" SEC_MAIN
+Section "Rivulet" SEC_MAIN
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File "${APP_DIR}\TorrentClient.exe"
+  Delete "$INSTDIR\TorrentClient.exe"
+  File "${APP_DIR}\Rivulet.exe"
   File "${APP_DIR}\double-conversion.dll"
   File "${APP_DIR}\libcrypto-3-x64.dll"
   File "${APP_DIR}\libssl-3-x64.dll"
@@ -86,12 +96,17 @@ Section "Torrent" SEC_MAIN
 
   SetOutPath "$INSTDIR\platforms"
   File "${APP_DIR}\platforms\qwindows.dll"
+  SetOutPath "$INSTDIR\imageformats"
+  File "${IMAGE_FORMAT_PLUGIN_DIR}\qico.dll"
   SetOutPath "$INSTDIR\licenses"
   File "${NOTICES_FILE}"
 
-  CreateDirectory "$SMPROGRAMS\Torrent"
-  CreateShortcut "$SMPROGRAMS\Torrent\Torrent.lnk" "$INSTDIR\${PRODUCT_EXE}"
-  CreateShortcut "$SMPROGRAMS\Torrent\Uninstall Torrent.lnk" "$INSTDIR\Uninstall.exe"
+  Delete "$SMPROGRAMS\Torrent\Torrent.lnk"
+  Delete "$SMPROGRAMS\Torrent\Uninstall Torrent.lnk"
+  RMDir "$SMPROGRAMS\Torrent"
+  CreateDirectory "$SMPROGRAMS\Rivulet"
+  CreateShortcut "$SMPROGRAMS\Rivulet\Rivulet.lnk" "$INSTDIR\${PRODUCT_EXE}"
+  CreateShortcut "$SMPROGRAMS\Rivulet\Uninstall Rivulet.lnk" "$INSTDIR\Uninstall.exe"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TorrentClient" "DisplayName" "${PRODUCT_NAME}"
@@ -105,12 +120,16 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
+  Delete "$SMPROGRAMS\Rivulet\Rivulet.lnk"
+  Delete "$SMPROGRAMS\Rivulet\Uninstall Rivulet.lnk"
+  RMDir "$SMPROGRAMS\Rivulet"
   Delete "$SMPROGRAMS\Torrent\Torrent.lnk"
   Delete "$SMPROGRAMS\Torrent\Uninstall Torrent.lnk"
   RMDir "$SMPROGRAMS\Torrent"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TorrentClient"
 
   Delete "$INSTDIR\TorrentClient.exe"
+  Delete "$INSTDIR\Rivulet.exe"
   Delete "$INSTDIR\double-conversion.dll"
   Delete "$INSTDIR\libcrypto-3-x64.dll"
   Delete "$INSTDIR\libssl-3-x64.dll"
@@ -132,9 +151,11 @@ Section "Uninstall"
   Delete "$INSTDIR\vcruntime140_1.dll"
   Delete "$INSTDIR\vcruntime140_threads.dll"
   Delete "$INSTDIR\platforms\qwindows.dll"
+  Delete "$INSTDIR\imageformats\qico.dll"
   Delete "$INSTDIR\licenses\THIRD_PARTY_NOTICES.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR\platforms"
+  RMDir "$INSTDIR\imageformats"
   RMDir "$INSTDIR\licenses"
   RMDir "$INSTDIR"
 SectionEnd

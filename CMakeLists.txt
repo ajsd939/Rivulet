@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(TorrentClient VERSION 0.1.0 LANGUAGES CXX)
+project(Rivulet VERSION 0.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
 find_package(LibtorrentRasterbar CONFIG REQUIRED)
@@ -23,7 +24,13 @@ target_link_libraries(TorrentClientCore
         LibtorrentRasterbar::torrent-rasterbar
 )
 
-add_executable(TorrentClient WIN32 src/main.cpp)
+add_executable(TorrentClient WIN32
+    src/main.cpp
+    resources/rivulet.qrc
+    resources/rivulet.rc
+)
+set_target_properties(TorrentClient PROPERTIES OUTPUT_NAME "Rivulet")
+target_include_directories(TorrentClient PRIVATE resources)
 target_link_libraries(TorrentClient
     PRIVATE
         TorrentClientCore
@@ -54,6 +61,7 @@ include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
     add_executable(TorrentClientTests
+        resources/rivulet.qrc
         tests/torrent_input_test.cpp
     )
     target_link_libraries(TorrentClientTests PRIVATE

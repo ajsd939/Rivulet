@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QFile>
 #include <QHeaderView>
+#include <QIcon>
 #include <QImage>
 #include <QListWidget>
 #include <QMenu>
@@ -28,6 +29,27 @@ class TorrentInputTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void mainWindowUsesRivuletBranding()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("TorrentClientTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("TorrentClientTests"));
+        QFile iconFile(QStringLiteral(":/icons/rivulet.ico"));
+        QVERIFY(iconFile.exists());
+        const QIcon icon(QStringLiteral(":/icons/rivulet.ico"));
+        QVERIFY(!icon.isNull());
+        const QImage iconImage = icon.pixmap(QSize(256, 256)).toImage();
+        QCOMPARE(iconImage.pixelColor(0, 0).alpha(), 0);
+        const QColor arrowPixel = iconImage.pixelColor(128, 80);
+        QVERIFY(arrowPixel.red() > 240);
+        QVERIFY(arrowPixel.green() > 240);
+        QVERIFY(arrowPixel.blue() > 240);
+
+        torrent_client::MainWindow window;
+
+        QCOMPARE(window.windowTitle(), QStringLiteral("Rivulet"));
+        QVERIFY(!window.windowIcon().isNull());
+    }
+
     void parsesMagnetUri()
     {
         const QString uri = QStringLiteral(

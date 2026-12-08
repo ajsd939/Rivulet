@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11151b">
-  <meta name="description" content="Torrent is a qBittorrent-inspired BitTorrent client for Windows, built with C++, Qt, and libtorrent.">
-  <title>Torrent — a focused BitTorrent client</title>
+  <meta name="description" content="Rivulet is a qBittorrent-inspired BitTorrent client for Windows, built with C++, Qt, and libtorrent.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>Rivulet — a focused BitTorrent client</title>
   <style>
     :root {
       color-scheme: dark;
@@ -62,17 +63,7 @@
       text-decoration: none;
     }
 
-    .brand-mark {
-      width: 34px;
-      height: 34px;
-      display: grid;
-      place-items: center;
-      border: 1px solid #6784a4;
-      border-radius: 9px;
-      background: linear-gradient(145deg, #324b66, #202a35);
-      color: #d7e8fb;
-      font-size: 15px;
-    }
+    .brand-icon { display: block; width: 34px; height: 34px; }
 
     nav { display: flex; gap: 24px; align-items: center; }
     nav a { color: var(--muted); font-size: 14px; text-decoration: none; }
@@ -329,9 +320,9 @@
 <body>
   <div class="wrap">
     <header>
-      <a class="brand" href="#" aria-label="Torrent home">
-        <span class="brand-mark" aria-hidden="true">T</span>
-        <span>Torrent</span>
+      <a class="brand" href="#" aria-label="Rivulet home">
+        <img class="brand-icon" src="favicon.svg" alt="">
+        <span>Rivulet</span>
       </a>
       <nav aria-label="Main navigation">
         <a href="#features">Features</a>
@@ -347,14 +338,14 @@
           <h1>Your torrents,<br>in clear view.</h1>
           <p>A qBittorrent-inspired client with a detailed transfer queue, useful controls, and a calm graphite interface. Built in C++ with Qt and libtorrent.</p>
           <div class="actions">
-            <a class="button" href="https://github.com/ajsd939/Torrent_test/releases/latest/download/TorrentSetup.exe">Download for Windows <span aria-hidden="true">↓</span></a>
+            <a class="button" href="https://github.com/ajsd939/Torrent_test/releases/latest/download/RivuletSetup.exe">Download for Windows <span aria-hidden="true">↓</span></a>
             <a class="button secondary" href="https://github.com/ajsd939/Torrent_test">Explore the repository <span aria-hidden="true">↗</span></a>
           </div>
-          <div class="availability"><span aria-hidden="true">●</span><span>Windows · 64-bit · Version 0.1.0</span></div>
+          <div class="availability"><span aria-hidden="true">●</span><span>Windows · 64-bit · Version 0.1.1</span></div>
         </div>
 
-        <div class="mock-window" role="img" aria-label="Illustration of the Torrent client transfer list">
-          <div class="mock-titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="mock-title">Torrent</span></div>
+        <div class="mock-window" role="img" aria-label="Illustration of the Rivulet client transfer list">
+          <div class="mock-titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="mock-title">Rivulet</span></div>
           <div class="mock-content">
             <div class="mock-side">
               <div class="active">All (3)</div>
@@ -394,7 +385,7 @@
           <article class="card">
             <div class="card-icon" aria-hidden="true">↗</div>
             <h3>Magnet &amp; torrent files</h3>
-            <p>Add magnet links, open .torrent files, or drop them into the app. Windows can route magnet links to Torrent.</p>
+            <p>Add magnet links, open .torrent files, or drop them into the app. Windows can route magnet links to Rivulet.</p>
           </article>
           <article class="card">
             <div class="card-icon" aria-hidden="true">▤</div>
@@ -419,13 +410,13 @@
           <div class="setup-copy">
             <div class="eyebrow">For developers</div>
             <h2>Build from source.</h2>
-            <p>To work on Torrent or build it yourself, use the MSVC C++ tools, CMake, and vcpkg. The manifest installs Qt and libtorrent.</p>
+            <p>To work on Rivulet or build it yourself, use the MSVC C++ tools, CMake, and vcpkg. The manifest installs Qt and libtorrent.</p>
             <ul>
               <li>Visual Studio Build Tools with the MSVC C++ workload</li>
               <li>CMake and Git</li>
               <li>vcpkg at <code>C:\vcpkg</code> (or update <code>VCPKG_ROOT</code>)</li>
             </ul>
-            <div class="note">On first launch Torrent registers the magnet protocol for your Windows user. If another app is already the default, choose Torrent for the <strong>magnet</strong> link type in Windows Default apps.</div>
+            <div class="note">On first launch Rivulet registers the magnet protocol for your Windows user. If another app is already the default, choose Rivulet for the <strong>magnet</strong> link type in Windows Default apps.</div>
           </div>
           <div class="code-card">
             <div class="code-label">Developer PowerShell</div>
@@ -433,7 +424,7 @@
 cmake --preset windows-msvc
 cmake --build --preset windows-release
 ctest --preset windows-release
-.\out\build\Release\TorrentClient.exe</code></pre>
+.\out\build\Release\Rivulet.exe</code></pre>
           </div>
         </div>
       </section>
@@ -442,10 +433,10 @@ ctest --preset windows-release
         <div class="closing">
           <div>
             <h2>Ready to get started?</h2>
-            <p>Download Torrent for Windows, or explore the source on GitHub.</p>
+            <p>Download Rivulet for Windows, or explore the source on GitHub.</p>
           </div>
           <div class="actions" style="margin-top:0">
-            <a class="button" href="https://github.com/ajsd939/Torrent_test/releases/latest/download/TorrentSetup.exe">Download for Windows <span aria-hidden="true">↓</span></a>
+            <a class="button" href="https://github.com/ajsd939/Torrent_test/releases/latest/download/RivuletSetup.exe">Download for Windows <span aria-hidden="true">↓</span></a>
             <a class="button secondary" href="https://github.com/ajsd939/Torrent_test">Visit GitHub <span aria-hidden="true">↗</span></a>
           </div>
         </div>
@@ -455,7 +446,7 @@ ctest --preset windows-release
 
   <footer>
     <div class="wrap">
-      <span>Torrent · C++ / Qt / libtorrent</span>
+      <span>Rivulet · C++ / Qt / libtorrent</span>
       <span>Built for clarity. Open source on <a href="https://github.com/ajsd939/Torrent_test">GitHub</a>.</span>
     </div>
   </footer>

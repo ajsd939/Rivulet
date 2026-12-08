@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/icons">
+    <file>rivulet.ico</file>
+  </qresource>
+</RCC>
