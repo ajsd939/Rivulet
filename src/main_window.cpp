@@ -489,11 +489,22 @@ void MainWindow::showTransferContextMenu(const QPoint& position)
     const bool paused = knownTransfer && transfer->paused;
     const bool seeding = knownTransfer && !paused
         && transfer->state == QStringLiteral("Seeding");
+    const bool downloading = knownTransfer && !paused
+        && (transfer->state == QStringLiteral("Downloading")
+            || transfer->state == QStringLiteral("Fetching metadata"));
 
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->setObjectName(QStringLiteral("transferContextMenu"));
-    if (!seeding) {
+    if (seeding || downloading) {
+        auto* stopAction = menu->addAction(
+            seeding ? QStringLiteral("Stop seeding") : QStringLiteral("Stop download"));
+        stopAction->setObjectName(seeding
+            ? QStringLiteral("stopSeedingAction") : QStringLiteral("stopDownloadAction"));
+        connect(stopAction, &QAction::triggered, this, [this, id] {
+            m_engine.pause(id);
+        });
+    } else {
         auto* pauseResumeAction = menu->addAction(
             paused ? QStringLiteral("Resume") : QStringLiteral("Pause"));
         pauseResumeAction->setObjectName(QStringLiteral("pauseResumeAction"));
@@ -506,13 +517,6 @@ void MainWindow::showTransferContextMenu(const QPoint& position)
             }
         });
     }
-
-    auto* stopSeedingAction = menu->addAction(QStringLiteral("Stop seeding"));
-    stopSeedingAction->setObjectName(QStringLiteral("stopSeedingAction"));
-    stopSeedingAction->setEnabled(seeding);
-    connect(stopSeedingAction, &QAction::triggered, this, [this, id] {
-        m_engine.pause(id);
-    });
 
     menu->addSeparator();
     auto* removeAction = menu->addAction(QStringLiteral("Remove torrent"));

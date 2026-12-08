@@ -32,6 +32,9 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
 
+private slots:
+    void updateTransfer(const TransferSnapshot& transfer);
+
 private:
     void addMagnetDialog();
     void addTorrentFile();
@@ -41,7 +44,6 @@ private:
     void showPreferences();
     void showColumnMenu(const QPoint& position);
     void applyPreferences();
-    void updateTransfer(const TransferSnapshot& transfer);
     void applyTransferFilter();
     void updateCategoryCounts();
     void updateSelectedDetails();

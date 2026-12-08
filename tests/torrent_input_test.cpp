@@ -144,7 +144,7 @@ private slots:
         QVERIFY(rendered.pixelColor(0, rowRect.top() + 2) != selectionFill);
     }
 
-    void transferContextMenuOffersStopSeeding()
+    void transferContextMenuMatchesTransferState()
     {
         QCoreApplication::setOrganizationName(QStringLiteral("TorrentClientTests"));
         QCoreApplication::setApplicationName(QStringLiteral("TorrentClientTests"));
@@ -153,35 +153,48 @@ private slots:
         torrent_client::MainWindow window;
         auto* table = window.findChild<QTableWidget*>(QStringLiteral("transferTable"));
         QVERIFY(table);
-        table->insertRow(0);
-        auto* nameItem = new QTableWidgetItem(QStringLiteral("sample"));
-        nameItem->setData(Qt::UserRole, QVariant::fromValue<quint64>(42));
-        table->setItem(0, 0, nameItem);
-
         window.show();
-        table->doItemsLayout();
-        const QPoint contextPosition = table->visualItemRect(nameItem).center();
-        bool menuFound = false;
-        bool stopSeedingFound = false;
-        bool stopSeedingEnabled = true;
-        bool removeFound = false;
-        QVERIFY(QMetaObject::invokeMethod(table, "customContextMenuRequested",
-            Qt::DirectConnection, Q_ARG(QPoint, contextPosition)));
-        auto* menu = window.findChild<QMenu*>(QStringLiteral("transferContextMenu"));
-        if (menu) {
-            menuFound = true;
-            const auto* stopSeeding = menu->findChild<QAction*>(
-                QStringLiteral("stopSeedingAction"));
-            stopSeedingFound = stopSeeding != nullptr;
-            stopSeedingEnabled = stopSeeding && stopSeeding->isEnabled();
-            removeFound = menu->findChild<QAction*>(
-                QStringLiteral("removeTorrentAction")) != nullptr;
-            menu->close();
-        }
-        QVERIFY(menuFound);
-        QVERIFY(stopSeedingFound);
-        QVERIFY(!stopSeedingEnabled);
-        QVERIFY(removeFound);
+        const auto hasStateSpecificStopAction =
+            [&](const QString& state, const QString& expected, const QString& absent) {
+                torrent_client::TransferSnapshot transfer;
+                transfer.id = 42;
+                transfer.name = QStringLiteral("sample");
+                transfer.state = state;
+                transfer.totalBytes = 100;
+                transfer.progressPercent = state == QStringLiteral("Seeding") ? 100 : 50;
+                if (!QMetaObject::invokeMethod(&window, "updateTransfer", Qt::DirectConnection,
+                        Q_ARG(torrent_client::TransferSnapshot, transfer))) {
+                    return false;
+                }
+
+                table->doItemsLayout();
+                const auto* item = table->item(0, 0);
+                const QPoint contextPosition = table->visualItemRect(item).center();
+                if (!QMetaObject::invokeMethod(table, "customContextMenuRequested",
+                        Qt::DirectConnection, Q_ARG(QPoint, contextPosition))) {
+                    return false;
+                }
+
+                auto* menu = window.findChild<QMenu*>(
+                    QStringLiteral("transferContextMenu"));
+                if (!menu) {
+                    return false;
+                }
+                const auto* stopAction = menu->findChild<QAction*>(expected);
+                const bool matches = stopAction && stopAction->isEnabled()
+                    && !menu->findChild<QAction*>(absent)
+                    && menu->findChild<QAction*>(
+                        QStringLiteral("removeTorrentAction"));
+                menu->setAttribute(Qt::WA_DeleteOnClose, false);
+                menu->close();
+                delete menu;
+                return matches;
+            };
+
+        QVERIFY(hasStateSpecificStopAction(QStringLiteral("Downloading"),
+            QStringLiteral("stopDownloadAction"), QStringLiteral("stopSeedingAction")));
+        QVERIFY(hasStateSpecificStopAction(QStringLiteral("Seeding"),
+            QStringLiteral("stopSeedingAction"), QStringLiteral("stopDownloadAction")));
     }
 };
 
